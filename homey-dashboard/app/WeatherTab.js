@@ -1,7 +1,8 @@
 'use client';
 
 // Weather: current conditions from two sources (Open-Meteo and MET Norway / YR), the next
-// 24 hours and a 7-day forecast. Follows the device's location, or a searched city.
+// 24 hours and a 7-day forecast. Finds the device's location each time the tab is opened;
+// a searched city shows until the tab is left.
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -171,32 +172,47 @@ export default function WeatherTab() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
   const coordsRef = useRef(null);
+  const loadSeq = useRef(0);      // only the newest /api/weather answer is shown
+  const detectSeq = useRef(0);    // a city picked meanwhile, or leaving the tab, voids a pending fix
+  const manualRef = useRef(false); // a searched city is showing (kept until the tab is left)
+  const loadedAt = useRef(0);
 
   async function load(coords) {
+    const seq = ++loadSeq.current;
     try {
       const qs = coords ? `?lat=${coords.lat}&lon=${coords.lon}` : '';
-      const r = await fetch(`/api/weather${qs}`);
+      const r = await fetch(`/api/weather${qs}`, { cache: 'no-store' });
       const j = await r.json();
+      if (seq !== loadSeq.current) return;
       if (!r.ok) throw new Error(j.error || 'Kunne ikke hente vejret');
+      loadedAt.current = Date.now();
       setData(j); setErr('');
-    } catch (e) { setErr(String(e.message || e)); }
+    } catch (e) { if (seq === loadSeq.current) setErr(String(e.message || e)); }
   }
 
-  function saveCoords(c) {
+  // The last position fix is kept, so the tab can show something at once while a new fix is found.
+  function saveFix(c) {
     coordsRef.current = c;
     try { localStorage.setItem('weather_loc', JSON.stringify(c)); } catch { /* ignore */ }
   }
 
   function detect() {
+    const seq = ++detectSeq.current;
     if (typeof navigator === 'undefined' || !navigator.geolocation) { load(coordsRef.current); return; }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (seq !== detectSeq.current) return;
         setLocating(false);
-        saveCoords({ lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) });
+        manualRef.current = false;
+        saveFix({ lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) });
         load(coordsRef.current);
       },
-      () => { setLocating(false); load(coordsRef.current); }, // denied/unavailable → cached or default
+      () => { // denied/unavailable → keep the last fix (or the default) but fetch fresh data for it
+        if (seq !== detectSeq.current) return;
+        setLocating(false);
+        load(coordsRef.current);
+      },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }, // fresh, most accurate reading
     );
   }
@@ -213,21 +229,32 @@ export default function WeatherTab() {
 
   function pickLoc(r) {
     setResults([]); setQ('');
-    saveCoords({ lat: +Number(r.lat).toFixed(4), lon: +Number(r.lon).toFixed(4) });
+    detectSeq.current++; setLocating(false); // a fix still on its way must not replace the city
+    manualRef.current = true;
+    coordsRef.current = { lat: +Number(r.lat).toFixed(4), lon: +Number(r.lon).toFixed(4) };
     load(coordsRef.current);
   }
 
+  // Every time the tab is opened (it remounts): show the last fix at once, then find where
+  // the phone is now and fetch fresh weather for it. A searched city lasts until the tab is left.
   useEffect(() => {
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem('weather_loc') || 'null'); } catch { /* ignore */ }
-    if (cached && cached.lat != null) {
-      coordsRef.current = cached;
-      load(cached);   // respect a saved choice; don't auto-override it
-    } else {
-      detect();       // first visit: try geolocation, fall back to default
-    }
+    if (cached && cached.lat != null) { coordsRef.current = cached; load(cached); }
+    detect();
+
+    // Back in the app with Vejr open (phone woke, app switched back): refresh the same way.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - loadedAt.current < 60000) return;
+      if (manualRef.current) load(coordsRef.current); else detect();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     const iv = setInterval(() => load(coordsRef.current), 600000);
-    return () => clearInterval(iv);
+    return () => {
+      detectSeq.current++; loadSeq.current++;
+      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(iv);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -245,7 +272,11 @@ export default function WeatherTab() {
   const [curIcon, curDesc] = wmo(cur.weather_code);
   const daily = data.daily;
   const times = data.hourly.time;
-  let start = times.findIndex((t) => t.slice(0, 13) === cur.time.slice(0, 13));
+  // "Nu" is the present hour at the place (its own UTC offset), not the hour of the reading.
+  const placeHour = Number.isFinite(data.utc_offset_seconds)
+    ? new Date(Date.now() + data.utc_offset_seconds * 1000).toISOString().slice(0, 13) : null;
+  let start = placeHour ? times.findIndex((t) => t.slice(0, 13) === placeHour) : -1;
+  if (start < 0) start = times.findIndex((t) => t.slice(0, 13) === cur.time.slice(0, 13));
   if (start < 0) start = 0;
   const hours = [];
   for (let i = start; i < Math.min(start + 24, times.length); i++) {

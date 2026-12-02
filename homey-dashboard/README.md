@@ -125,6 +125,11 @@ step can switch it to Homey's **local** API + Socket.IO for true event-push and 
 
 ## Version history
 
+- **2.10.2** (2026-12-02) — Vejr finds where the phone is each time the tab is opened, and again
+  when the app comes back to the front with Vejr open (at most once a minute). The last position
+  shows at once while the new one is found; if location is refused, that last position gets fresh
+  weather. A searched city is no longer saved: it shows until the tab is left. "Nu" in the next
+  24 hours is the present hour at the place, not the hour of the last reading.
 - **2.10.1** (2026-11-25) — Lys: a room with a light set by hand gets a Manual line as on Varme
   ("Manuelt · SV Loft følger ikke tidsplanen") with a Nulstil button, instead of a Manual badge
   that had to be tapped to get Auto. Nulstil spins until the room reads Auto again (at most 20 s),
