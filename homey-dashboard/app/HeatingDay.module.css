@@ -7,6 +7,9 @@
 .legend, .reading { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .reading { gap: 0 8px; }
 .legend > span, .reading > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tight .legend, .tight .reading { gap: 0 7px; }
+.tight .legend > span, .tight .reading > span { gap: 4px; }
+.tight .keyDemand > i { width: 5px; }
 .reading b { color: var(--text); font-weight: 650; }
 
 .keyTemp { width: 10px; height: 1.5px; border-radius: 1px; background: var(--text); }
@@ -16,6 +19,7 @@
 .keyLevel { width: 10px; height: 10px; border-radius: 3px; }
 .keyPresence { width: 10px; height: 4px; border-radius: 2px; background: var(--good); }
 .keyEmpty { background: var(--chart-grid); }
+.keyWindow { width: 10px; height: 10px; border-radius: 3px; border-top: 3px solid var(--cool); background: var(--cool-soft); }
 
 .plot { position: relative; touch-action: pan-y; cursor: crosshair; border-radius: 8px; outline-offset: 4px; user-select: none; -webkit-user-select: none; }
 .plot svg { display: block; }
@@ -33,6 +37,10 @@
 /* Under the time axis: when the room was in use, on a faint track of the time that is known. */
 .empty { fill: var(--chart-grid); }
 .inUse { fill: var(--good); }
+
+/* A window was open: over the temperature, with a solid edge at the top. */
+.window { fill: var(--cool); fill-opacity: 0.16; }
+.windowEdge { fill: var(--cool); }
 
 .now { stroke: var(--text); stroke-width: 1; stroke-opacity: 0.35; shape-rendering: crispEdges; }
 .cross { stroke: var(--text); stroke-width: 1; shape-rendering: crispEdges; }

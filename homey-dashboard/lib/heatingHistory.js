@@ -77,6 +77,44 @@ export function plugSteps(plugs, date) {
   return changes(out);
 }
 
+const WINDOW_MIN_MS = 60000; // room_heating.js leaves the heating alone for the first minute
+
+/**
+ * When a window was open today: [[from, to]] in minutes, `to` null while it still is. One list of
+ * entries per contact sensor; one open window is enough. Openings under a minute (someone going
+ * through a door) are left out: the heating does not react to them either.
+ */
+export function windowSpans(contacts, date) {
+  const open = new Set();
+  const spans = [];
+  contacts.flatMap((entries, i) => stamped(entries).map((e) => ({ i, e }))).sort((a, b) => a.e.ms - b.e.ms)
+    .forEach(({ i, e }) => {
+      const was = open.size > 0;
+      if (e.v) open.add(i); else open.delete(i);
+      if (!was && open.size) spans.push({ from: e, to: null });
+      else if (was && !open.size) spans[spans.length - 1].to = e;
+    });
+  return spans
+    .filter(({ from, to }) => !to || (to.date >= date && to.ms - from.ms >= WINDOW_MIN_MS))
+    .map(({ from, to }) => [from.date < date ? 0 : from.min, to && to.min]);
+}
+
+/**
+ * windowSpans() as [{ start, end }] up to now. The log is read some minutes apart, so the sensors
+ * say how it is now: open (null = not known) and, in epoch ms, since when it is open or closed.
+ */
+export function windowRuns(spans, { date, nowMin, open, since }) {
+  const changed = () => {
+    const s = since != null ? localStamp(since) : null;
+    return !s ? nowMin : s.date < date ? 0 : Math.min(nowMin, s.min);
+  };
+  const list = (spans || []).map(([start, to]) => ({
+    start, end: Math.min(nowMin, to ?? (open === false ? Math.max(start, changed()) : nowMin)), ongoing: to == null,
+  }));
+  if (open && !list.some((r) => r.ongoing)) list.push({ start: changed(), end: nowMin });
+  return list.filter((r) => r.end > r.start).map(({ start, end }) => ({ start, end }));
+}
+
 /** The value of steps [[min, value]] at `min` (null before the first). */
 export function stepAt(steps, min) {
   let v = null;

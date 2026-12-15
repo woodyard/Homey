@@ -83,14 +83,23 @@ const FACTOR_ORDER = { bad: 0, warn: 1, accent: 2 }; // the rest (muted) comes l
 
 const zoneSegments = (d) => (d.zonePath || '').split(' > ');
 
-/**
- * Live window state as the script reads it (isWindowOpen): any contact sensor in the zone or
- * its child zones. null when the room has no contact sensor with a known value.
- */
-export function liveWindowOpen(devices, zone) {
-  const contacts = (devices || []).filter((d) => (
+/** The room's windows as the script counts them: every contact sensor in the zone or its child zones. */
+export function contactSensors(devices, zone) {
+  return (devices || []).filter((d) => (
     typeof (d.capabilities || {}).alarm_contact === 'boolean' && zoneSegments(d).includes(zone)
   ));
+}
+
+const contactTimes = (contacts) => contacts
+  .map((d) => new Date((d.capTimes || {}).alarm_contact).getTime())
+  .filter(Number.isFinite);
+
+/**
+ * Live window state as the script reads it (isWindowOpen): is any of the room's windows open?
+ * null when the room has no contact sensor with a known value.
+ */
+export function liveWindowOpen(devices, zone) {
+  const contacts = contactSensors(devices, zone);
   return contacts.length ? contacts.some((d) => d.capabilities.alarm_contact) : null;
 }
 
@@ -99,14 +108,16 @@ export function liveWindowOpen(devices, zone) {
  * the sensors report no time.
  */
 export function liveWindowClosedAt(devices, zone) {
-  const contacts = (devices || []).filter((d) => (
-    typeof (d.capabilities || {}).alarm_contact === 'boolean' && zoneSegments(d).includes(zone)
-  ));
+  const contacts = contactSensors(devices, zone);
   if (!contacts.length || contacts.some((d) => d.capabilities.alarm_contact)) return null;
-  const times = contacts
-    .map((d) => new Date((d.capTimes || {}).alarm_contact).getTime())
-    .filter(Number.isFinite);
+  const times = contactTimes(contacts);
   return times.length ? Math.max(...times) : null;
+}
+
+/** When the window that has been open the longest was opened (epoch ms), null if none is. */
+export function liveWindowOpenedAt(devices, zone) {
+  const times = contactTimes(contactSensors(devices, zone).filter((d) => d.capabilities.alarm_contact));
+  return times.length ? Math.min(...times) : null;
 }
 
 /** The temperature sensor of a plug room: the first non-thermostat sensor in the zone itself. */

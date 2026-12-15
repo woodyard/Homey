@@ -16,9 +16,9 @@ import {
   HEATING_ROOMS, HEATING_ACTIONS, TARGET_MIN, TARGET_MAX, heatingDaySlots, heatingDayType, heatingSlot, heatFlowFor,
   isoDate, loweredUntil,
 } from '../lib/heating';
-import { activeRuns } from '../lib/heatingHistory';
+import { activeRuns, windowRuns } from '../lib/heatingHistory';
 import {
-  explainHeating, heatingRoomSensor, liveWindowClosedAt, liveWindowOpen, optimisticMode, SCRIPT_INTERVAL_MIN, SETTLE_ACTIONS,
+  contactSensors, explainHeating, heatingRoomSensor, liveWindowClosedAt, liveWindowOpen, liveWindowOpenedAt, optimisticMode, SCRIPT_INTERVAL_MIN, SETTLE_ACTIONS,
   slotName,
 } from '../lib/heatingState';
 import {
@@ -124,7 +124,7 @@ function DayTimeline({ slots, nowMin }) {
 function RoomDay({ room, d, slots, now, nowMin, visible }) {
   // A plug room's sensor is known once the devices are loaded.
   const ready = !!(room.thermostatId || d.sensorId);
-  const { day, failed } = useHeatingDay(room.key, d.sensorId, visible && ready, now);
+  const { day, failed } = useHeatingDay(room.key, d.sensorId, d.windowIds, visible && ready, now);
   if (failed && !day) return <DayTimeline slots={slots} nowMin={nowMin} />;
   // Boost, Pause and a target set by hand last until modeExpires; the schedule takes over there.
   // The lowered target of an empty room (inactivityOffset) is drawn until the plan changes it.
@@ -135,11 +135,12 @@ function RoomDay({ room, d, slots, now, nowMin, visible }) {
   const hold = override ? Math.min(1440, nowMin + Math.ceil((d.modeExpires - now) / 60000)) : lowered ? loweredUntil(slots, slot) : null;
   const plugCount = d.kind === 'plug' ? d.plugCount : 0;
   const presence = d.sc && activeRuns(d.sc.activity, { date: isoDate(now), nowMin, updatedAt: d.sc.updatedAt, active: d.zoneActive, now });
+  const airing = windowRuns(day && day.window, { date: isoDate(now), nowMin, open: d.liveWindow, since: d.liveWindow ? d.liveOpenedAt : d.liveClosedAt });
   return (
     <HeatingDayChart
       label={room.label} day={day} slots={slots} nowMin={nowMin} plugCount={plugCount}
       live={{ temp: d.temp, target: d.setTarget, demand: plugCount > 0 ? (d.plugsOn / plugCount) * 100 : d.power }}
-      hold={hold} paused={d.mode === 'pause'} presence={presence}
+      hold={hold} paused={d.mode === 'pause'} presence={presence} airing={airing}
     />
   );
 }
@@ -400,7 +401,9 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
     return {
       ...base,
       sc,
+      windowIds: contactSensors(devices, room.zone).map((c) => c.id),
       liveWindow: liveWindowOpen(devices, room.zone),
+      liveOpenedAt: liveWindowOpenedAt(devices, room.zone),
       liveClosedAt: liveWindowClosedAt(devices, room.zone),
       scheduled,
       hasMotion,

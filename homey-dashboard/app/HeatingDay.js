@@ -3,7 +3,8 @@
 // Today in one heating room as one chart on its Varme card: the temperature, filled below by how
 // much heat the room asked for (yellow for a little, red for full power), and the target as a
 // stepped line that goes on, dashed, through the rest of the day's schedule. A green strip along
-// the time axis shows when someone was in the room.
+// the time axis shows when someone was in the room, a blue field over the temperature when a window
+// was open.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fmtMinutes } from '../lib/adaptiveLighting';
@@ -21,9 +22,10 @@ const deg = (v) => `${Math.round(v * 10) / 10}°`;
  * The room's day from /api/homey/heating/history, read while the card is open (`visible`).
  * { day, failed }: `day` is null until it is read; after midnight the old day is dropped.
  */
-export function useHeatingDay(roomKey, sensorId, visible, now) {
+export function useHeatingDay(roomKey, sensorId, windowIds, visible, now) {
   const [state, setState] = useState({ day: null, failed: false });
   const today = isoDate(now);
+  const windows = windowIds.join(',');
   useEffect(() => {
     if (!visible) return undefined;
     let cancelled = false;
@@ -32,7 +34,7 @@ export function useHeatingDay(roomKey, sensorId, visible, now) {
       if (document.hidden || Date.now() - readAt < REFRESH_MS - 1000) return;
       readAt = Date.now();
       try {
-        const query = new URLSearchParams({ room: roomKey, ...(sensorId ? { sensor: sensorId } : {}) });
+        const query = new URLSearchParams({ room: roomKey, ...(sensorId ? { sensor: sensorId } : {}), ...(windows ? { windows } : {}) });
         const r = await fetch(`/api/homey/heating/history?${query}`);
         if (!r.ok) throw new Error(String(r.status));
         const day = await r.json();
@@ -45,7 +47,7 @@ export function useHeatingDay(roomKey, sensorId, visible, now) {
     const iv = setInterval(load, REFRESH_MS);
     document.addEventListener('visibilitychange', load);
     return () => { cancelled = true; clearInterval(iv); document.removeEventListener('visibilitychange', load); };
-  }, [roomKey, sensorId, visible, today]);
+  }, [roomKey, sensorId, windows, visible, today]);
   const day = state.day && state.day.date === today ? state.day : null;
   return { day, failed: state.failed };
 }
@@ -76,9 +78,10 @@ function stepPath(runs, x, y) {
  * day: from useHeatingDay (null while loading: the chart then shows the plan alone)
  * live: { temp, target, demand } now; hold / paused: see heatingDay()
  * presence: when the room was in use, from activeRuns() (null = not known: no strip)
+ * airing: when a window was open, from windowRuns()
  * plugCount: number of radiators in a plug room (0 = a valve with a heating power in %)
  */
-export default function HeatingDayChart({ label, day, slots, nowMin, live, hold, paused, presence = null, plugCount = 0 }) {
+export default function HeatingDayChart({ label, day, slots, nowMin, live, hold, paused, presence = null, airing = [], plugCount = 0 }) {
   const wrapRef = useRef(null);
   const releaseRef = useRef(null);
   const [at, setAt] = useState(null); // the minute being read off
@@ -107,6 +110,9 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
   const line = curve.map(([min, v], i) => `${i ? 'L' : 'M'} ${x(min)} ${y(v)}`).join(' ');
   const end = curve[curve.length - 1];
   const area = curve.length > 1 ? `${line} L ${x(end[0])} ${bottom} L ${x(curve[0][0])} ${bottom} Z` : null;
+
+  // The air over the temperature, where an open window shows: the heat below keeps its colours.
+  const above = curve.length > 1 ? `${line} L ${x(end[0])} ${m.top} L ${x(curve[0][0])} ${m.top} Z` : null;
 
   const span = yMax - yMin;
   const tickStep = span <= 4.5 ? 1 : span <= 10 ? 2 : 5;
@@ -155,16 +161,21 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
         out.push(plugCount > 0
           ? { key: 'demand', mark, value: `${Math.round((v / 100) * plugCount)} af ${plugCount}`, name: 'radiatorer ', unit: presence ? '' : ' radiatorer' }
           // With "I brug" beside it the colour has to say it is heat: one line on a phone.
-          : { key: 'demand', mark, name: 'Varme ', label: presence ? '' : 'Varme ', value: `${Math.round(v)}%` });
+          : { key: 'demand', mark, name: 'Varme ', label: presence || tight ? '' : 'Varme ', value: `${Math.round(v)}%` });
       }
     }
     if (presence && min >= presence.since && min <= presence.until) {
       const used = presence.runs.some((r) => min >= r.start - STEP / 2 && min <= r.end + STEP / 2);
       out.push({ key: 'presence', mark: <i className={cx(styles.keyPresence, !used && styles.keyEmpty)} />, value: used ? 'I brug' : 'Tomt' });
     }
+    if (airing.some((r) => min >= r.start - STEP / 2 && min <= r.end + STEP / 2)) {
+      out.push({ key: 'window', mark: <i className={styles.keyWindow} />, value: 'Vindue', say: 'Vindue åbent' });
+    }
     return out;
   }
-  const reading = at != null ? readAt(at) : null;
+  // Five things do not fit on one line of a phone: the strip below still shows if the room was in use.
+  const tight = W < 420 && airing.length > 0;
+  const reading = at != null ? readAt(at).filter((r, _, all) => !(tight && r.key === 'presence' && all.some((o) => o.key === 'window'))) : null;
   const atTemp = at != null ? tempAt(curve, at) : null;
 
   function onPointer(e) {
@@ -193,7 +204,8 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
 
   return (
     <div className={styles.day}>
-      <div className={styles.top}>
+      {/* The key draws the line anew: Chrome can keep the old gaps when only the class changes */}
+      <div key={tight ? 'tight' : 'wide'} className={cx(styles.top, tight && styles.tight)}>
         {reading ? (
           <div className={styles.reading}>
             <b>{fmtMinutes(at)}</b>
@@ -201,14 +213,15 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
           </div>
         ) : (
           <div className={styles.legend}>
-            <span><i className={styles.keyTemp} />Temperatur</span>
+            <span><i className={styles.keyTemp} />{tight ? 'Temp.' : 'Temperatur'}</span>
             <span><i className={styles.keyTarget} />Mål</span>
             <span>
               <i className={styles.keyDemand}>{keyLevels.map((l) => <i key={l} style={{ background: demandColor(l) }} />)}</i>
               {/* One line on a phone, also with the strip's key */}
-              {presence ? 'Varme' : plugCount > 0 ? 'Radiatorer' : 'Varmebehov'}{keyLevels.length > 1 && plugCount > 0 ? ` 1–${plugCount}` : ''}
+              {presence || tight ? 'Varme' : plugCount > 0 ? 'Radiatorer' : 'Varmebehov'}{keyLevels.length > 1 && plugCount > 0 ? ` 1–${plugCount}` : ''}
             </span>
             {presence && <span><i className={styles.keyPresence} />I brug</span>}
+            {airing.length > 0 && <span><i className={styles.keyWindow} />Vindue</span>}
           </div>
         )}
       </div>
@@ -216,13 +229,14 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
         ref={wrapRef} className={styles.plot} style={{ height: H }}
         role="slider" tabIndex={0} aria-label={`${label}: dagens temperatur, mål og varmebehov`}
         aria-valuemin={0} aria-valuemax={1440} aria-valuenow={shown}
-        aria-valuetext={`${fmtMinutes(shown)}: ${readAt(shown).map((r) => `${r.name || r.label || ''}${r.value}`).join(', ')}`}
+        aria-valuetext={`${fmtMinutes(shown)}: ${readAt(shown).map((r) => r.say || `${r.name || r.label || ''}${r.value}`).join(', ')}`}
         onPointerDown={onPointer} onPointerMove={onPointer} onPointerLeave={onLeave} onKeyDown={onKey} onBlur={() => setAt(null)}
       >
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
           <defs>
             <clipPath id={`${clipId}-plot`}><rect x={m.left} y={m.top} width={W - m.left - m.right} height={bottom - m.top} /></clipPath>
             {area && <clipPath id={`${clipId}-area`}><path d={area} /></clipPath>}
+            {above && <clipPath id={`${clipId}-above`}><path d={above} /></clipPath>}
           </defs>
           {ticks.map((v) => (
             <g key={v}>
@@ -238,6 +252,15 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
               ))}
             </g>
           )}
+          {airing.map((r) => {
+            const w = Math.max(2, x(r.end) - x(r.start));
+            return (
+              <g key={r.start}>
+                {above && <rect x={x(r.start)} y={m.top} width={w} height={bottom - m.top} clipPath={`url(#${clipId}-above)`} className={styles.window} />}
+                <rect x={x(r.start)} y={m.top - 3} width={w} height={3} rx={Math.min(1.5, w / 2)} className={styles.windowEdge} />
+              </g>
+            );
+          })}
           <line x1={m.left} x2={W - m.right} y1={bottom} y2={bottom} className={styles.grid} />
           {presence && (
             <g>

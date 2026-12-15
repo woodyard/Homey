@@ -159,6 +159,9 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.16.0** (2026-12-15) — Varme: the day's chart shows when a window was open, as a blue field over
+  the temperature, from the logs of the room's contact sensors. Openings under a minute are left
+  out, as the heating script ignores them too.
 - **2.15.1** (2026-12-15) — Varme: Oliver's plan follows room_heating_config.js 1.12.0: 20° in an empty
   room by day, on school days until 13:00 ("Skole") after 15 minutes. The dashed line of an empty
   room runs on through a next slot that lowers to the same temperature.
