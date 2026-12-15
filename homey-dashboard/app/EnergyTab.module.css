@@ -60,6 +60,12 @@
 .track > .price > i { display: block; height: 100%; background: rgba(0, 0, 0, 0.3); }
 .keyTariffs { background: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)), var(--price); }
 
+/* Priser: hour | price | kr. */
+.ahead .rowHead, .ahead .row { grid-template-columns: 34px minmax(0, 1fr) 46px; }
+.dayHead { margin: 18px 0 4px; font-size: 15px; font-weight: 650; }
+.dayHead small { margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.now { font-weight: 650; color: var(--text); }
+
 .open { margin: 4px -8px; padding: 2px 8px 10px; border-radius: 12px; background: var(--chart-grid); }
 .detail { padding-top: 6px; font-size: 13.5px; color: var(--text-2); }
 .detail > b { color: var(--text); }
@@ -109,6 +115,7 @@
   .figureValue { font-size: 28px; }
   .rowHead, .row { grid-template-columns: 52px minmax(0, 1fr) 48px minmax(0, 1fr) 56px; gap: 12px; }
   .unpriced .rowHead, .unpriced .row { grid-template-columns: 52px minmax(0, 1fr) 48px; }
+  .ahead .rowHead, .ahead .row { grid-template-columns: 48px minmax(0, 1fr) 56px; }
   .row:hover { background: var(--chart-grid); }
   .detailLine { grid-template-columns: 160px 92px 84px; }
 }

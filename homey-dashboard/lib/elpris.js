@@ -9,7 +9,9 @@ const TZ = 'Europe/Copenhagen';
 
 const HOUR = 3600_000;
 const TARIFF_TTL = 24 * HOUR;
-const SPOT_TTL = HOUR; // tomorrow's prices come early in the afternoon
+const SPOT_TTL = HOUR;
+const SPOT_TTL_DUE = 10 * 60_000; // while tomorrow's prices are on their way
+const DUE_WITHIN = 11 * HOUR; // they come around 13, when today has less than this left
 const RETRY_AFTER = 60_000; // the open data refuses (429) after a few calls within a minute
 const TIMEOUT = 30_000;
 const SPOT_SINCE = '2025-10-01'; // the dataset's first day
@@ -62,7 +64,8 @@ async function loadTariffs(meters) {
 async function loadSpot(area, wanted) {
   const from = wanted < SPOT_SINCE ? SPOT_SINCE : wanted;
   const old = store.spot?.area === area && store.spot.from <= from ? store.spot : null;
-  if (old && Date.now() - old.at < SPOT_TTL) return;
+  const ttl = old && old.last - Date.now() < DUE_WITHIN ? SPOT_TTL_DUE : SPOT_TTL;
+  if (old && Date.now() - old.at < ttl) return;
   const start = old ? new Date(old.last - 24 * HOUR).toISOString().slice(0, 10) : from;
   const rows = await dataset('DayAheadPrices', {
     start, // a Danish date
@@ -96,6 +99,9 @@ export async function refreshPrices(meters, from) {
   }
   return !!(store.tariffs && store.spot);
 }
+
+// The last hour (ms) with a price: the end of today, or of tomorrow once those are out.
+export const lastPricedHour = () => store.spot.last;
 
 // { all, tariffs } in kr./kWh, VAT included, for the hour that starts at `ms` (local `date`, hour
 // `h`): the whole price, and the part of it that is tariffs and tax. Null when a part is unknown,

@@ -5,7 +5,7 @@
 // Energinet asks for at most one new access token a day and few calls, so everything is kept in
 // memory. The metering points are looked up at run time: no id, address or name belongs in the code.
 
-import { priceAt, refreshPrices } from './elpris';
+import { lastPricedHour, priceAt, refreshPrices } from './elpris';
 
 const API = 'https://api.eloverblik.dk/customerapi/api';
 const TZ = 'Europe/Copenhagen'; // the meters' day; the container itself runs in UTC
@@ -196,6 +196,17 @@ function withPrices({ meters, through, hours }, priced) {
   };
 }
 
+// The price of each hour from the current one to the last one published.
+function pricesAhead([meter]) {
+  const ahead = [];
+  for (let t = Math.floor(Date.now() / HOUR) * HOUR; t <= lastPricedHour(); t += HOUR) {
+    const [d, h] = [localDate(t), Number(hourFmt.format(t))];
+    const price = priceAt(meter, t, d, h);
+    ahead.push({ t, d, h, p: round(price?.all), q: round(price?.tariffs) });
+  }
+  return ahead;
+}
+
 async function readings() {
   if (fresh(store.data, DATA_TTL)) return store.data.value;
   if (Date.now() - store.failedAt >= RETRY_AFTER) {
@@ -211,12 +222,14 @@ async function readings() {
   throw store.error;
 }
 
-// { meters: [{ name, through }], days: [{ d, v, c, g }], hours: [{ d, h, v, c, p, q }], priced, stale? }:
+// { meters: [{ name, through }], days: [{ d, v, c, g }], hours: [{ d, h, v, c, p, q }],
+//   ahead: [{ t, d, h, p, q }], priced, stale? }:
 // v is kWh and c is kr. per meter; g is how much of the day's kr. is tariffs and tax. p is the hour's
-// price in kr./kWh and q its tariffs and tax. VAT is included. When Eloverblik fails, the last
-// readings are served with `stale` set; without prices, c, p and q are null and `priced` false.
+// price in kr./kWh and q its tariffs and tax. VAT is included. `ahead` is the hours to come, the
+// current one first (t its start in ms). When Eloverblik fails, the last readings are served with
+// `stale` set; without prices, c, p and q are null, `ahead` is empty and `priced` false.
 export async function getConsumption() {
   const data = await readings();
   const priced = await refreshPrices(data.meters, data.from);
-  return { ...withPrices(data, priced), ...(data.stale ? { stale: true } : {}) };
+  return { ...withPrices(data, priced), ahead: priced ? pricesAhead(data.meters) : [], ...(data.stale ? { stale: true } : {}) };
 }

@@ -3,17 +3,20 @@
 // Strøm: electricity use per meter from Eloverblik and what it cost, by the hour, the day or the
 // month. One row per hour/day/month, newest first: the use to the left (the meters stacked), the
 // price of a kWh to the right. A tap on a row opens its figures per meter. Below it, the month or
-// the year is held up against the one a year before.
+// the year is held up against the one a year before. Priser looks the other way: the price of each
+// hour from now on, as far as the prices are out.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Zap } from 'lucide-react';
 import { clamp, cx, Empty, ErrorBox } from './ui';
 import styles from './EnergyTab.module.css';
 
-const VIEWS = [['day', 'Dag'], ['month', 'Måned'], ['year', 'År']];
+const VIEWS = [['prices', 'Priser'], ['day', 'Dag'], ['month', 'Måned'], ['year', 'År']];
 const VIEW_KEY = 'homey-energy-view-v1';
 const RELOAD_MS = 60 * 60 * 1000; // for a screen that stays on; the server has its own cache
 const PRICE_RETRY_MS = 70 * 1000; // prices missing: the server tries again after a minute
+const BACK_AFTER_MS = 10 * 60 * 1000; // back in the app after longer than this: load again
+const HOUR_MS = 60 * 60 * 1000;
 const TYPICAL_DAYS = 30;
 const HIGH_PRICE = 3; // kr./kWh: from here the price is drawn in red
 const FORECAST_DAYS = 5; // fewer days than this say too little about the rest
@@ -206,13 +209,7 @@ function Rows({ page, meters, priced, picked, onPick }) {
               <span className={styles.tick}>{row.tick}</span>
               {priced && (
                 <>
-                  <span className={styles.track}>
-                    {row.p > 0 && (
-                      <i className={cx(styles.price, row.p >= HIGH_PRICE && styles.priceHigh)} style={{ width: share(row.p, maxPrice) }}>
-                        <i style={{ width: share(row.q, row.p) }} />
-                      </i>
-                    )}
-                  </span>
+                  <PriceBar row={row} max={maxPrice} />
                   <span className={styles.num}>{row.p == null ? '—' : fixed(row.p, 2)}</span>
                 </>
               )}
@@ -232,14 +229,110 @@ function Rows({ page, meters, priced, picked, onPick }) {
                     <span>I alt</span><span>{fmtKwh(kwh)} kWh</span><span>{allPriced(row.v, row.c) ? fmtKr(total(row.c)) : ''}</span>
                   </div>
                 )}
-                {row.p != null && (
-                  <p>En kWh: {fmtKr(row.p - row.q)} for strømmen og {fmtKr(row.q)} i tariffer og afgift</p>
-                )}
+                {row.p != null && <PriceSplit row={row} />}
               </div>
             )}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const Legend = () => (
+  <div className={styles.legend}>
+    <span><i className={cx(styles.dot, styles.price)} />Pris</span>
+    <span><i className={cx(styles.dot, styles.priceHigh)} />{HIGH_PRICE} kr. og derover</span>
+    <span><i className={cx(styles.dot, styles.keyTariffs)} />Heraf tariffer og afgift</span>
+  </div>
+);
+
+const PriceBar = ({ row, max }) => (
+  <span className={styles.track}>
+    {row.p > 0 && (
+      <i className={cx(styles.price, row.p >= HIGH_PRICE && styles.priceHigh)} style={{ width: share(row.p, max) }}>
+        <i style={{ width: share(row.q, row.p) }} />
+      </i>
+    )}
+  </span>
+);
+
+const PriceSplit = ({ row }) => <p>En kWh: {fmtKr(row.p - row.q)} for strømmen og {fmtKr(row.q)} i tariffer og afgift</p>;
+
+// ---------- prices to come ----------
+
+const dateInDenmark = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Europe/Copenhagen' });
+
+function Prices({ ahead }) {
+  const [now, setNow] = useState(() => Date.now());
+  const [picked, setPicked] = useState(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const iv = setInterval(tick, 30 * 1000);
+    document.addEventListener('visibilitychange', tick); // a phone's timers stand still in the pocket
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+
+  const rows = ahead.filter((x) => x.t + HOUR_MS > now);
+  const known = rows.filter((x) => x.p != null);
+  if (!known.length) return <Empty icon={Zap}>Elpriserne kan ikke hentes lige nu. Siden prøver selv igen.</Empty>;
+
+  const today = dateInDenmark(now);
+  const isNow = (x) => x.t <= now;
+  const dayName = (d) => (d === today ? 'i dag' : 'i morgen');
+  const hour = (x) => `${x.h}–${x.h + 1}`;
+  const max = Math.max(...known.map((x) => x.p));
+  const least = known.reduce((a, b) => (b.p < a.p ? b : a));
+  const most = known.reduce((a, b) => (b.p > a.p ? b : a));
+  const figure = (name, x) => (
+    <div className={styles.figure}>
+      <span className={styles.figureName}><span>{name}</span></span>
+      <span className={styles.figureValue}>{x ? fixed(x.p, 2) : '—'}<small> kr.</small></span>
+      <span className={styles.figureNote}>{x ? `${dayName(x.d)} ${hour(x)}` : 'ingen pris'}</span>
+    </div>
+  );
+
+  return (
+    <div className={cx('hd-card', styles.card)}>
+      <div className={styles.scope}>Hvad en kWh koster fra nu af</div>
+      <div className={styles.figures}>
+        {figure('Nu', known.find(isNow))}
+        {figure('Billigst', least)}
+        {figure('Dyrest', most)}
+      </div>
+      <div className={cx(styles.rows, styles.ahead)}>
+        {[...groupBy(rows, (x) => x.d)].map(([d, hours]) => (
+          <div key={d}>
+            <h2 className={styles.dayHead}>{capital(dayName(d))} <small>{fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}</small></h2>
+            <div className={styles.rowHead} aria-hidden="true">
+              <span className={styles.tick}>Kl.</span><span /><span className={styles.num}>kr./kWh</span>
+            </div>
+            {hours.map((x) => {
+              const open = picked === x.t;
+              return (
+                <div key={x.t} className={cx(open && styles.open)}>
+                  <button
+                    type="button" className={styles.row} aria-expanded={open} onClick={() => setPicked(open ? null : x.t)}
+                    aria-label={`Kl. ${hour(x)}: ${x.p == null ? 'ingen pris' : `${fmtKr(x.p)} pr. kWh`}`}
+                  >
+                    <span className={cx(styles.tick, isNow(x) && styles.now)}>{isNow(x) ? 'Nu' : String(x.h).padStart(2, '0')}</span>
+                    <PriceBar row={x} max={max} />
+                    <span className={styles.num}>{x.p == null ? '—' : fixed(x.p, 2)}</span>
+                  </button>
+                  {open && (
+                    <div className={styles.detail}>
+                      <b>{capital(dayName(x.d))} kl. {hour(x)}</b>
+                      {x.p != null && <PriceSplit row={x} />}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      {rows[rows.length - 1].d === today && <p className={styles.paid}>Priserne for i morgen kommer normalt ca. kl. 13.</p>}
+      <Legend />
     </div>
   );
 }
@@ -361,6 +454,8 @@ function throughText(meters) {
 
 const STEP_LABELS = { day: ['Dagen før', 'Dagen efter'], month: ['Måneden før', 'Måneden efter'], year: ['Året før', 'Året efter'] };
 
+const NO_PAGES = [];
+
 export default function EnergyTab() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -375,8 +470,10 @@ export default function EnergyTab() {
     } catch { /* storage blocked: start on Måned */ }
     let cancelled = false;
     let retry = null;
+    let asked = 0;
     async function load() {
       clearTimeout(retry);
+      asked = Date.now();
       try {
         const r = await fetch('/api/energy');
         const json = await r.json();
@@ -390,11 +487,19 @@ export default function EnergyTab() {
     }
     load();
     const iv = setInterval(load, RELOAD_MS);
-    return () => { cancelled = true; clearInterval(iv); clearTimeout(retry); };
+    const onVisible = () => { if (document.visibilityState === 'visible' && Date.now() - asked > BACK_AFTER_MS) load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(iv);
+      clearTimeout(retry);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   const index = useMemo(() => (data ? buildIndex(data) : null), [data]);
-  const pages = index ? index.pages[view] : [];
+  const pages = index?.pages[view] || NO_PAGES; // Priser has none
+  const ahead = view === 'prices';
   const at = pages.includes(page[view]) ? pages.indexOf(page[view]) : pages.length - 1;
   const shown = useMemo(() => (index && pages[at] ? buildPage(index, view, pages[at]) : null), [index, view, pages, at]);
 
@@ -423,7 +528,8 @@ export default function EnergyTab() {
 
       {error && <ErrorBox style={{ margin: 0 }}>{error}</ErrorBox>}
       {!data && !error && <div className={cx('hd-skeleton', styles.skeleton)} role="status" aria-label="Henter elforbruget" />}
-      {data && !shown && <Empty icon={Zap}>Ingen målinger endnu.</Empty>}
+      {data && ahead && <Prices ahead={data.ahead} />}
+      {data && !shown && !ahead && <Empty icon={Zap}>Ingen målinger endnu.</Empty>}
 
       {shown && (
         <div className={cx('hd-card', styles.card)}>
@@ -450,13 +556,7 @@ export default function EnergyTab() {
 
           <Rows page={shown} meters={index.meters} priced={priced} picked={picked} onPick={setPicked} />
 
-          {priced && (
-            <div className={styles.legend}>
-              <span><i className={cx(styles.dot, styles.price)} />Pris</span>
-              <span><i className={cx(styles.dot, styles.priceHigh)} />{HIGH_PRICE} kr. og derover</span>
-              <span><i className={cx(styles.dot, styles.keyTariffs)} />Heraf tariffer og afgift</span>
-            </div>
-          )}
+          {priced && <Legend />}
         </div>
       )}
 
@@ -464,11 +564,11 @@ export default function EnergyTab() {
 
       {data && (
         <p className={styles.foot}>
-          {throughText(data.meters)}. Tallene kommer fra Eloverblik et par dage forsinket.
-          {data.stale && ' Eloverblik svarer ikke lige nu, så det er de senest hentede.'}
+          {!ahead && `${throughText(data.meters)}. Tallene kommer fra Eloverblik et par dage forsinket.`}
+          {!ahead && data.stale && ' Eloverblik svarer ikke lige nu, så det er de senest hentede.'}
           {data.priced
             ? ' Prisen er spotpris plus nettarif, afgift og moms. Abonnementer er ikke med.'
-            : ' Elpriserne kan ikke hentes lige nu.'}
+            : !ahead && ' Elpriserne kan ikke hentes lige nu.'}
           {data.priced && shown?.rows.some((r) => r.p == null) && ' Priserne går tilbage til oktober 2025.'}
         </p>
       )}

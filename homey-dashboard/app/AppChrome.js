@@ -2,8 +2,9 @@
 
 // The app's chrome: the top bar, the navigation and the menu.
 // Phones and small tablets get a bottom bar in thumb reach with the main tabs and a Menu
-// button; wider screens get the tabs in the top bar and a menu button on the right. The menu
-// holds the tabs that are not in the bar, the theme, Refresh and Disconnect.
+// button; wider screens get the tabs in the top bar, all of them where there is room, and a menu
+// button on the right. The menu holds the tabs that are not in the bar, the theme, Refresh and
+// Disconnect.
 // tabs: [key, label, Icon, shortLabel?] · primary: the keys that get a place in the bar.
 
 import { useEffect, useState } from 'react';
@@ -26,8 +27,9 @@ export default function AppChrome({
   const [open, setOpen] = useState(false);
 
   const toItem = ([key, label, Icon, short]) => ({ key, label, Icon, short: short || label });
-  const main = primary.map((key) => toItem(tabs.find((t) => t[0] === key)));
-  const more = tabs.filter((t) => !primary.includes(t[0])).map(toItem);
+  const all = tabs.map(toItem);
+  const main = all.filter((t) => primary.includes(t.key));
+  const more = all.filter((t) => !primary.includes(t.key));
   const active = tabs.find((t) => t[0] === tab);
   const activeMore = more.find((t) => t.key === tab);
   const MenuIcon = activeMore ? activeMore.Icon : Menu;
@@ -69,10 +71,10 @@ export default function AppChrome({
           </div>
 
           <nav className={styles.tabs} aria-label="Sektioner">
-            {main.map(({ key, label, Icon }) => (
+            {all.map(({ key, label, Icon }) => (
               <button
                 key={key} type="button" onClick={() => choose(key)}
-                className={cx(styles.tab, tab === key && styles.tabActive)}
+                className={cx(styles.tab, tab === key && styles.tabActive, !primary.includes(key) && styles.tabMore)}
                 aria-current={tab === key ? 'page' : undefined}
               >
                 <Icon size={16} strokeWidth={2} />
@@ -120,7 +122,7 @@ export default function AppChrome({
           <button type="button" className={styles.backdrop} aria-label="Luk menu" onClick={() => setOpen(false)} />
           <div id="app-menu" className={styles.sheet} role="dialog" aria-label="Menu">
             <div className={styles.grab} aria-hidden="true" />
-            <div className={styles.group}>
+            <div className={cx(styles.group, styles.groupMore)}>
               {more.map(({ key, label, Icon }) => (
                 <button
                   key={key} type="button" onClick={() => choose(key)}

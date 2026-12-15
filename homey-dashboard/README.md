@@ -136,8 +136,9 @@ The price of a kWh is worked out for every hour in `lib/elpris.js`: the spot pri
 own tariffs and electricity tax (as they were on that day), plus VAT. Both come from Energinet's
 open data, [Energi Data Service](https://www.energidataservice.dk) (no key; spot prices from 1 October
 2025 on). It refuses after a few calls within a minute: the tab then shows the use alone and tries
-again a minute later. Two things to know:
+again a minute later. Good to know:
 
+- Prices are published a day ahead, around 13 for the whole of tomorrow. That is how far Priser goes.
 - The supplier's own markup per kWh is `SUPPLIER_MARKUP` in that file, 0 as the supplier sells at
   the spot price. It is the same for every meter.
 - Subscriptions (supplier, grid company, Energinet) are left out, so the bill is higher than the sum.
@@ -158,6 +159,11 @@ again a minute later. Two things to know:
 
 ## Version history
 
+- **2.13.0** (2026-12-15) — Strøm has a new view, Priser: what a kWh costs hour by hour from now on,
+  with tariffs, tax and VAT, through today and (from around 13) tomorrow. The price now, the cheapest
+  and the dearest hour stand at the top; tap an hour to see how much of it is tariffs and tax. Strøm
+  loads again when the app comes back to the front after more than ten minutes. Strøm moved from the
+  menu to the navigation bar, before Andet, and a wide screen now shows every tab in the top bar.
 - **2.12.1** (2026-12-15) — Varme: the day's schedule knows holidays. Clara is home from efterskole
   15 December - 4 January, and her card showed the Efterskole plan (17°) while the room ran its holiday
   plan. Today's plan now follows `scheduleType` in HeatingStatus, and the evening, which depends on
