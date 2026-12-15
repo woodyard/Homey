@@ -16,6 +16,17 @@ Room Heating was created 2025-12-31 by Henrik Skovgaard, based on Clara Heating 
 
 `room_heating.js`
 
+### 10.34.0 — 2026-12-15 — ✨ When the room was in use, for the dashboard
+
+- Every run notes whether the zone is active and keeps the periods of the last 25 hours in the
+  room state (`activity`). They are published in `HeatingStatus` as `activity: { since, spans }`,
+  in whole minutes since the epoch. Pauses shorter than 10 minutes do not split a period.
+- Why: the dashboard's chart shows when the room was in use. Homey keeps only about the last 50
+  changes of a motion sensor, about 20 minutes in Stue, so the day cannot be read afterwards.
+- Nothing in the heating control reads it.
+- Verified with test/: the existing scenarios differ only in the new field; new check_activity.mjs.
+- Files modified: room_heating.js (v10.34.0), README.md, test/check_activity.mjs, test/README.md
+
 ### 10.33.0 — 2026-12-15 — 📚 Holidays for a single room
 
 - A room may have `extraHolidays`, date ranges in the same form as the shared `schoolHolidays`.

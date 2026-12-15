@@ -31,7 +31,7 @@
  * - One run per room at a time (run lock); requests wait, normal runs skip
  *
  * Author: Henrik Skovgaard
- * Version: 10.33.0
+ * Version: 10.34.0
  * Created: 2025-12-31
  * Based on: Clara Heating v6.4.6
  *
@@ -325,6 +325,7 @@ const DEFAULT_STATE = {
     },
 
     inactive: false,              // room inactivity mode active
+    activity: null,               // when the room was in use the last day (updateActivity)
 
     stagingBelowSince: null,      // staging: when the primary alone was first below the range
     stagingBelowTarget: null,     // staging: the target that timer runs against (a new target restarts it)
@@ -540,6 +541,54 @@ async function isRoomInUse(slot) {
     } catch (error) {
         log(`⚠️  Could not check whether the room is in use: ${error.message}`);
         return false;
+    }
+}
+
+const ACTIVITY_GAP_MINUTES = 10;         // a shorter pause does not end a period in use
+const ACTIVITY_KEEP_MINUTES = 25 * 60;   // a whole day, also the one where summer time ends
+
+/**
+ * When the room was in use, for the dashboard's chart. Homey's own motion log only holds about
+ * the last 50 changes, which can be less than half an hour. Times are whole minutes since the epoch.
+ * @param {Object|null} previous - { since, active, spans } from the previous run
+ * @param {Object} zone - Homey zone: activeLastUpdated is when `active` last changed
+ * @returns {Object} since: known from here on; active: the zone's state now; spans: [[from, to], ...]
+ */
+function updateActivity(previous, zone, nowMs) {
+    const now = Math.floor(nowMs / 60000);
+    const changedMs = zone.activeLastUpdated ? new Date(zone.activeLastUpdated).getTime() : NaN;
+    const changed = changedMs > 0 ? Math.min(now, Math.floor(changedMs / 60000)) : null;
+    const spans = (previous?.spans || []).map(span => [...span]);
+    const last = spans[spans.length - 1];
+
+    let from = null;
+    let to = null;
+    if (zone.active) {
+        from = changed ?? now;
+        to = now;
+    } else if (previous && changed !== null && changed > (last ? last[1] : previous.since)) {
+        // In use until then. Not active on the previous run either: it came and went in between.
+        from = previous.active && last ? last[1] : changed - 1;
+        to = changed;
+    }
+    if (to !== null) {
+        if (last && from - last[1] < ACTIVITY_GAP_MINUTES) last[1] = Math.max(last[1], to);
+        else spans.push([from, to]);
+    }
+
+    return {
+        since: previous?.since ?? changed ?? now,
+        active: !!zone.active,
+        spans: spans.filter(span => span[1] > now - ACTIVITY_KEEP_MINUTES)
+    };
+}
+
+async function trackActivity() {
+    try {
+        const zone = await getZoneByName(ROOM.zoneName);
+        if (zone) roomState.activity = updateActivity(roomState.activity, zone, Date.now());
+    } catch (error) {
+        log(`⚠️  Could not record the room's activity: ${error.message}`);
     }
 }
 
@@ -2335,6 +2384,8 @@ async function logDiagnostics(now, roomTemp, slot, action, override = false) {
             windowOpenSince: roomState.window.openSince || null,
             windowClosedSince: roomState.window.closedSince || null,
             inactive: !!inactive,
+            // When the room was in use: { since, spans: [[from, to], ...] }, minutes since the epoch
+            activity: roomState.activity ? { since: roomState.activity.since, spans: roomState.activity.spans } : null,
             away: !!away,
             tadoAway: !!tadoAway,
             lastAction: action,
@@ -2442,8 +2493,8 @@ function heatingStatusLabel(heatingOn) {
 async function main() {
     // Load room state now that we hold the run lock
     roomState = getRoomState();
+    await trackActivity();
     saveRoomState(roomState);
-
 
     // Check if heating is globally enabled (from Homey Logic variable)
     try {

@@ -14,6 +14,7 @@ As in HomeyScript's sandbox, the script gets `wait(ms)` and `setTimeout` throws.
     node summary.mjs out_new                                     # one line per scenario
     node compare.mjs out_baseline out_new                        # semantic diff per scenario
     node check_status_fields.mjs ../room_heating.js              # window timestamps in HeatingStatus
+    node check_activity.mjs ../room_heating.js                   # when the room was in use
     node check_waits.mjs ../room_heating.js                      # every wait works without setTimeout
     node harness.mjs ../room_heating.js stue_boost_active --then-status=../room_heating_status.js
                                                                  # then run the status script on the same mocks
