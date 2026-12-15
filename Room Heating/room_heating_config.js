@@ -11,7 +11,7 @@
  *   3. Heating and status scripts automatically use the saved config
  *
  * Author: Henrik Skovgaard
- * Version: 1.11.0
+ * Version: 1.12.0
  * Created: 2025-12-31
  *
  * Version history: CHANGELOG.md
@@ -80,18 +80,20 @@ const ROOMS = {
         },
         schedules: {
             // Same temperatures as Clara's days at home (20 night, 22 day, 20 evening), every day.
-            // Oliver keeps his own gentler drop when the room is empty: 1° after 60 min.
+            // Empty room by day: 20, the night target, after 60 min (the sensor does not see him sit
+            // still). On school days he leaves just before 8, so until 13:00 it takes only 15 min.
             weekday: [
                 { start: '00:00', end: '08:00', target: 20, inactivityOffset: 0, name: 'Night' },
-                { start: '08:00', end: '21:00', target: 22, inactivityTimeout: 60, inactivityOffset: 1, name: 'Day' }
+                { start: '08:00', end: '13:00', target: 22, inactivityTimeout: 15, inactivityOffset: 2, name: 'School' },
+                { start: '13:00', end: '21:00', target: 22, inactivityTimeout: 60, inactivityOffset: 2, name: 'Day' }
             ],
             weekend: [
                 { start: '00:00', end: '08:00', target: 20, inactivityOffset: 0, name: 'Night' },
-                { start: '08:00', end: '21:00', target: 22, inactivityTimeout: 60, inactivityOffset: 1, name: 'Day' }
+                { start: '08:00', end: '21:00', target: 22, inactivityTimeout: 60, inactivityOffset: 2, name: 'Day' }
             ],
             holiday: [
                 { start: '00:00', end: '08:00', target: 20, inactivityOffset: 0, name: 'Night' },
-                { start: '08:00', end: '21:00', target: 22, inactivityTimeout: 60, inactivityOffset: 1, name: 'Day' }
+                { start: '08:00', end: '21:00', target: 22, inactivityTimeout: 60, inactivityOffset: 2, name: 'Day' }
             ],
             earlyEvening: { start: '21:00', end: '23:59', target: 20, inactivityOffset: 1, name: 'Evening' },
             lateEvening: { start: '21:00', end: '23:59', target: 20, inactivityOffset: 1, name: 'Evening' }
@@ -389,7 +391,7 @@ log(`✅ Saved GLOBAL configuration`);
 
 // Save metadata
 global.set('Config.LastUpdate', new Date().toISOString());
-global.set('Config.Version', '1.11.0');
+global.set('Config.Version', '1.12.0');
 
 log('\n══ CONFIGURED ROOMS ══');
 for (const [roomName, roomConfig] of Object.entries(ROOMS)) {

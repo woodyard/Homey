@@ -63,6 +63,7 @@ const Z = {
   stue: '2051734f-89b8-441d-a0c0-00e9b4d4bc3a',
   spisestue: '953678a8-4277-4c21-87c0-b4559c5c882d',
   sv: 'a6a116d6-fe57-437c-a2f2-33cea5506a60',
+  oliver: '1b1d3f08-5e17-40e8-b6a3-ad2d206ab369',
 };
 const zones = {
   [Z.clara]: { id: Z.clara, name: 'Claras værelse', parent: null, active: true, activeLastUpdated: new RealDate(NOW_MS - 60000).toISOString() },
@@ -70,6 +71,7 @@ const zones = {
   [Z.stue]: { id: Z.stue, name: 'Stue', parent: Z.stueParent, active: true, activeLastUpdated: new RealDate(NOW_MS - 60000).toISOString() },
   [Z.spisestue]: { id: Z.spisestue, name: 'Spisestue', parent: Z.stueParent, active: true, activeLastUpdated: new RealDate(NOW_MS - 60000).toISOString() },
   [Z.sv]: { id: Z.sv, name: 'Soveværelse', parent: null, active: true, activeLastUpdated: new RealDate(NOW_MS - 60000).toISOString() },
+  [Z.oliver]: { id: Z.oliver, name: 'Olivers værelse', parent: null, active: true, activeLastUpdated: new RealDate(NOW_MS - 60000).toISOString() },
 };
 
 function cap(value, lastUpdatedMs = NOW_MS - 30000) {
@@ -93,6 +95,7 @@ function mkDevice(d) {
 const TADO_HOME = 'acc819ec-fc88-4e8c-b98b-5de8bb97d91c';
 const TADO_STUE = '2ca14bef-8a28-43cc-af70-0d0611f5281f';
 const TADO_SV = '439be454-0e4e-4835-b51c-a83a1d78e9f1';
+const TADO_O = 'eee3d502-3cac-41b6-8c02-a55ad2380e77';
 const devices = {};
 function addDevice(d) { devices[d.id] = mkDevice(d); return devices[d.id]; }
 
@@ -106,6 +109,8 @@ addDevice({ id: 'stwindow', name: 'ST Vindue', zone: Z.stue, class: 'sensor', ca
 addDevice({ id: 'stmotion', name: 'ST Motion', zone: Z.stue, class: 'sensor', caps: { alarm_motion: false, measure_temperature: 21.5 } });
 addDevice({ id: TADO_SV, name: 'Skovgaard / Soveværelse', zone: Z.sv, class: 'thermostat',
   caps: { onoff: true, 'onoff.smart_schedule': false, target_temperature: 20, measure_temperature: 19.0, tado_heating_power: 0, tado_presence_mode: 'home' } });
+addDevice({ id: TADO_O, name: 'Skovgaard / Oliver', zone: Z.oliver, class: 'thermostat',
+  caps: { onoff: true, 'onoff.smart_schedule': false, target_temperature: 22, measure_temperature: 20.9, tado_heating_power: 0, tado_presence_mode: 'home' } });
 addDevice({ id: TADO_HOME, name: 'Skovgaard', zone: 'home', class: 'other', caps: { tado_presence_mode: 'home', tado_is_anyone_home: true } });
 
 const logicVars = { v1: { id: 'v1', name: 'HeatingEnabled', type: 'boolean', value: true } };
@@ -142,12 +147,21 @@ function setState(zone, patch) {
   globalApi.set(key, JSON.stringify(merged));
 }
 
-const CL = 'Claras værelse', ST = 'Stue / Spisestue', SV = 'Soveværelse';
+const CL = 'Claras værelse', ST = 'Stue / Spisestue', SV = 'Soveværelse', OL = 'Olivers værelse';
 // A zone with no activity for the last `minutes` (default 4 h)
 function unused(zoneId, minutes = 240) { zones[zoneId].active = false; zones[zoneId].activeLastUpdated = new RealDate(NOW_MS - minutes * 60000).toISOString(); }
 // The HeatingTargetRequest variable as the dashboard writes it
 function targetRequest(target, at = NOW_MS) { return { id: 'v4', name: 'HeatingTargetRequest', type: 'string', value: JSON.stringify({ room: 'Clara', target, at }) }; }
 const scenarios = {
+  // Oliver, school day: 22 in use, 20 when empty - after 15 min until 13:00, then after 60
+  oliver_school_start_just_left: { args: ['Oliver'], setup: () => { NOW_MS = new RealDate('2026-01-21T07:00:00Z').getTime(); devices[TADO_O].capabilitiesObj.target_temperature.value = 20; unused(Z.oliver, 14); setState(OL, { baseline: { commandedTargetTemp: 20, lastSeenTargetTemp: 20 } }); } },
+  oliver_school_left: { args: ['Oliver'], setup: () => { NOW_MS = new RealDate('2026-01-21T07:05:00Z').getTime(); devices[TADO_O].capabilitiesObj.target_temperature.value = 22; unused(Z.oliver, 19); setState(OL, { baseline: { commandedTargetTemp: 22, lastSeenTargetTemp: 22 } }); } },
+  oliver_school_home: { args: ['Oliver'], setup: () => { NOW_MS = new RealDate('2026-01-21T09:00:00Z').getTime(); devices[TADO_O].capabilitiesObj.target_temperature.value = 20; zones[Z.oliver].activeLastUpdated = new RealDate(NOW_MS - 60000).toISOString(); setState(OL, { inactive: true, baseline: { commandedTargetTemp: 20, lastSeenTargetTemp: 20 } }); } },
+  oliver_school_still_empty_after_13: { args: ['Oliver'], setup: () => { NOW_MS = new RealDate('2026-01-21T12:05:00Z').getTime(); devices[TADO_O].capabilitiesObj.target_temperature.value = 20; unused(Z.oliver, 320); setState(OL, { inactive: true, baseline: { commandedTargetTemp: 20, lastSeenTargetTemp: 20 } }); } },
+  oliver_afternoon_sitting_still: { args: ['Oliver'], setup: () => { NOW_MS = new RealDate('2026-01-21T14:30:00Z').getTime(); devices[TADO_O].capabilitiesObj.target_temperature.value = 22; unused(Z.oliver, 40); setState(OL, { baseline: { commandedTargetTemp: 22, lastSeenTargetTemp: 22 } }); } },
+  oliver_afternoon_empty: { args: ['Oliver'], setup: () => { NOW_MS = new RealDate('2026-01-21T14:30:00Z').getTime(); devices[TADO_O].capabilitiesObj.target_temperature.value = 22; unused(Z.oliver, 61); setState(OL, { baseline: { commandedTargetTemp: 22, lastSeenTargetTemp: 22 } }); } },
+  oliver_weekend_sitting_still: { args: ['Oliver'], setup: () => { NOW_MS = new RealDate('2026-01-24T09:00:00Z').getTime(); devices[TADO_O].capabilitiesObj.target_temperature.value = 22; unused(Z.oliver, 40); setState(OL, { baseline: { commandedTargetTemp: 22, lastSeenTargetTemp: 22 } }); } },
+  oliver_weekend_empty: { args: ['Oliver'], setup: () => { NOW_MS = new RealDate('2026-01-24T09:00:00Z').getTime(); devices[TADO_O].capabilitiesObj.target_temperature.value = 22; unused(Z.oliver, 61); setState(OL, { baseline: { commandedTargetTemp: 22, lastSeenTargetTemp: 22 } }); } },
   // ---- Clara (smart plugs)
   clara_auto_cold: { args: ['Clara'], setup: () => { devices.cmotion.capabilitiesObj.measure_temperature.value = 20.0; } },
   clara_auto_warm: { args: ['Clara'], setup: () => { devices.cmotion.capabilitiesObj.measure_temperature.value = 23.5; devices.rad1.capabilitiesObj.onoff.value = true; devices.rad2.capabilitiesObj.onoff.value = true; setState(CL, {}); } },
@@ -411,7 +425,7 @@ try {
 }
 
 // ---------------------------------------------------------------- output ---
-const zoneName = { clara: CL, 'soveværelse': SV }[sc.args[0].split(',')[0].trim().toLowerCase()] || ST;
+const zoneName = { clara: CL, 'soveværelse': SV, oliver: OL }[sc.args[0].split(',')[0].trim().toLowerCase()] || ST;
 const finalGlobals = {};
 for (const [k, v] of [...globals.entries()].sort()) {
   if (k.startsWith('Config.')) continue;

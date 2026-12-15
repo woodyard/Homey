@@ -1457,6 +1457,21 @@ All five fixes ensure smart plugs have fresh baseline after any mode transition
 
 `room_heating_config.js`
 
+### 1.12.0 — 2026-12-15 — 🌡️ Oliver: 20 in an empty room, sooner on school mornings
+
+- Day slots: `inactivityOffset` 1 -> 2 (22 in use, 20 when empty), every day.
+- School days get a slot of their own 08:00-13:00, `School`: same 22 / 20, but `inactivityTimeout`
+  15 instead of 60. From 13:00 it is 60 min as before, since the sensor does not see him sit still.
+- Why: on 15 Dec the room was empty from 07:46. The target still went to 22 at 08:00 and came down
+  at 08:46, and then the valve asked for 54-100% (about 78% on average) all day to hold 21 at 4-7°C
+  outside. The night before it held 20 on about 17% at 1-3°C outside.
+- The radiator itself is hot (checked 15 Dec); the windows insulate poorly, so full power only just
+  holds the room.
+- The cost: the room can be 20 instead of 21 when he comes home; 21 takes some 2-3 hours.
+- Unchanged: night 20, evening 20 (19 when empty).
+- test/: Oliver's room added to the mocks, with 8 scenarios (oliver_*).
+- Files modified: room_heating_config.js (v1.12.0), test/harness.mjs, test/README.md
+
 ### 1.11.0 — 2026-12-15 — 📚 Clara home for Christmas 15 Dec - 4 Jan
 
 - Clara gets `extraHolidays` 2026-12-15 to 2027-01-04: Night 20, Day 22, Evening 20 as on other

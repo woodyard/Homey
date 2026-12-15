@@ -2,8 +2,8 @@
 
 Runs `room_heating.js` under Node with a mocked Homey API (devices, zones, Logic variables,
 notifications), a fixed clock (Wednesday 2026-01-21 10:00 Copenhagen unless a scenario moves it)
-and a fixed set of devices for three rooms: Clara (two smart-plug radiators), Stue and Soveværelse
-(one TADO valve each). Scenarios that move the clock move the sensors' default timestamps with it.
+and a fixed set of devices for four rooms: Clara (two smart-plug radiators), Stue, Soveværelse and
+Oliver (one TADO valve each). Scenarios that move the clock move the sensors' default timestamps with it.
 As in HomeyScript's sandbox, the script gets `wait(ms)` and `setTimeout` throws. A scenario with
 `concurrent` runs several rooms at once.
 
