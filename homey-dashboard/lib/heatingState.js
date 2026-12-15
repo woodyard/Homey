@@ -63,7 +63,7 @@ function fmtLeft(now, to) {
 }
 
 // The script's slot and mode names, as the dashboard shows them.
-const SLOT_NAMES = { Night: 'Nat', Morning: 'Morgen', Day: 'Dag', Daytime: 'Dag', Evening: 'Aften' };
+const SLOT_NAMES = { Night: 'Nat', Morning: 'Morgen', Day: 'Dag', Daytime: 'Dag', School: 'Skole', Evening: 'Aften' };
 const MODE_NAMES = { pause: 'pause', boost: 'boost', manual: 'manuelt' };
 
 /** A schedule slot's name in Danish ("Evening" → "Aften"); other names pass through. */

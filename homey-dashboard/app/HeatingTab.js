@@ -14,7 +14,7 @@ import { copenhagenMinutesNow, fmtMinutes } from '../lib/adaptiveLighting';
 import { emptySince } from '../lib/emptyRoom';
 import {
   HEATING_ROOMS, HEATING_ACTIONS, TARGET_MIN, TARGET_MAX, heatingDaySlots, heatingDayType, heatingSlot, heatFlowFor,
-  isoDate,
+  isoDate, loweredUntil,
 } from '../lib/heating';
 import { activeRuns } from '../lib/heatingHistory';
 import {
@@ -127,12 +127,12 @@ function RoomDay({ room, d, slots, now, nowMin, visible }) {
   const { day, failed } = useHeatingDay(room.key, d.sensorId, visible && ready, now);
   if (failed && !day) return <DayTimeline slots={slots} nowMin={nowMin} />;
   // Boost, Pause and a target set by hand last until modeExpires; the schedule takes over there.
-  // The lowered target of an empty room (inactivityOffset) is drawn to the end of the slot.
+  // The lowered target of an empty room (inactivityOffset) is drawn until the plan changes it.
   const override = OVERRIDE_STATES.has(d.mode) && d.modeExpires > now;
   const slot = d.scheduled;
   const lowered = !override && !!(d.sc && d.sc.inactive) && slot && slot.offset > 0 && d.setTarget != null
     && Math.abs(d.setTarget - (slot.target - slot.offset)) < 0.05;
-  const hold = override ? Math.min(1440, nowMin + Math.ceil((d.modeExpires - now) / 60000)) : lowered ? slot.end : null;
+  const hold = override ? Math.min(1440, nowMin + Math.ceil((d.modeExpires - now) / 60000)) : lowered ? loweredUntil(slots, slot) : null;
   const plugCount = d.kind === 'plug' ? d.plugCount : 0;
   const presence = d.sc && activeRuns(d.sc.activity, { date: isoDate(now), nowMin, updatedAt: d.sc.updatedAt, active: d.zoneActive, now });
   return (

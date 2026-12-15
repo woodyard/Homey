@@ -43,8 +43,8 @@ export const HEATING_SCHEDULES = {
     weekend: [['00:00', '09:00', 15, 'Night', 0], ['09:00', '19:00', 20, 'Day', 1, 60]],
     evening: ['19:00', '23:59', 15, 'Evening', 0] },
   Oliver: { def: 1, timeout: 30,
-    weekday: [['00:00', '08:00', 20, 'Night', 0], ['08:00', '21:00', 22, 'Day', 1, 60]],
-    weekend: [['00:00', '08:00', 20, 'Night', 0], ['08:00', '21:00', 22, 'Day', 1, 60]],
+    weekday: [['00:00', '08:00', 20, 'Night', 0], ['08:00', '13:00', 22, 'School', 2, 15], ['13:00', '21:00', 22, 'Day', 2, 60]],
+    weekend: [['00:00', '08:00', 20, 'Night', 0], ['08:00', '21:00', 22, 'Day', 2, 60]],
     evening: ['21:00', '23:59', 20, 'Evening', 1] },
   Clara: { def: 2, timeout: 30,
     extraHolidays: [['2026-12-15', '2027-01-04']], // home from efterskole for Christmas
@@ -147,6 +147,18 @@ export function heatingDaySlots(roomKey, { day, off, offTomorrow }) {
     else segs.push({ start: a, end: b, target: win.target, name: win.name, offset: win.offset, timeout: win.timeout, src: win });
   }
   return segs.map(({ src, ...s }) => s);
+}
+
+/**
+ * The minute until which an empty room stays at its lowered target: the end of `slot`, and of the
+ * slots right after it that lower to the same temperature.
+ */
+export function loweredUntil(slots, slot) {
+  let end = slot.end;
+  for (const s of slots) {
+    if (s.start === end && s.offset > 0 && s.target - s.offset === slot.target - slot.offset) end = s.end;
+  }
+  return end;
 }
 
 // The slot of `slots` (heatingDaySlots) that is active at `nowMin`.

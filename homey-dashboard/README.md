@@ -159,6 +159,9 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.15.1** (2026-12-15) — Varme: Oliver's plan follows room_heating_config.js 1.12.0: 20° in an empty
+  room by day, on school days until 13:00 ("Skole") after 15 minutes. The dashed line of an empty
+  room runs on through a next slot that lowers to the same temperature.
 - **2.15.0** (2026-12-15) — Varme: a green strip under the day's chart shows when someone was in the
   room, and the reading says "I brug" or "Tomt". The periods come from room_heating.js 10.34.0 or
   later, through `HeatingStatus`: Homey's own motion log only goes back about 50 changes. In an empty
