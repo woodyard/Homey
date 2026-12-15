@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readSession, persistSession } from '../../../../lib/sessionCookie';
 import { homeyFetch } from '../../../../lib/homey';
+import { insightEntries } from '../../../../lib/insights';
 import { buildZonePaths } from '../../../../lib/zones';
 const PERIODS = new Set(['last6Hours', 'last24Hours', 'last7Days', 'last14Days', 'last31Days']);
 const MAX_SELECTED_LOGS = 40;
@@ -111,35 +112,11 @@ export async function GET(request) {
     const selected = requestedKeys.map((key) => byKey.get(key)).filter(Boolean);
 
     // Fetch each log independently — one broken/stale log must not fail the whole
-    // request. Try the composite-id endpoint first (current firmware), then the
-    // legacy uri + capability form.
+    // request (lib/insights.js).
     const series = await Promise.all(selected.map(async (sensor) => {
-      // Per Athom's own homey-api client (v3): GET /log/:uri/:id/entry where :uri is
-      // "homey:device:<deviceId>" and :id is the FULL composite log id. Older firmware
-      // used the bare capability id as :id — kept as fallback.
-      const paths = [];
-      if (COMPOSITE_RX.test(sensor.rawId)) {
-        paths.push(`/api/manager/insights/log/${encodeURIComponent(sensor.uri)}/${encodeURIComponent(sensor.rawId)}/entry?resolution=${encodeURIComponent(period)}`);
-      }
-      paths.push(`/api/manager/insights/log/${encodeURIComponent(sensor.uri)}/${encodeURIComponent(sensor.logId)}/entry?resolution=${encodeURIComponent(period)}`);
-      for (const path of paths) {
-        try {
-          const entriesObj = await homeyFetch(session, path);
-          // Known response shapes across firmware versions: a bare array of {t,v},
-          // or an object carrying the samples under `entries` or `values`.
-          const raw = Array.isArray(entriesObj) ? entriesObj
-            : Array.isArray(entriesObj && entriesObj.entries) ? entriesObj.entries
-              : Array.isArray(entriesObj && entriesObj.values) ? entriesObj.values
-                : asList(entriesObj);
-          const entries = raw
-            .filter((entry) => entry && typeof entry.v === 'number' && entry.t)
-            .map((entry) => ({ t: entry.t, v: entry.v }));
-          // Empty may mean "wrong endpoint shape answered politely" — try the next
-          // form before accepting an empty result.
-          if (entries.length) return { key: sensor.key, entries };
-        } catch { /* try the next form */ }
-      }
-      return { key: sensor.key, entries: [] };
+      const ids = COMPOSITE_RX.test(sensor.rawId) ? [sensor.rawId, sensor.logId] : [sensor.logId];
+      const entries = await insightEntries(session, { uri: sensor.uri, ids, resolution: period });
+      return { key: sensor.key, entries: entries || [] };
     }));
 
     const res = NextResponse.json({ period, sensors, series });

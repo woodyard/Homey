@@ -2,7 +2,8 @@
 
 // Heating: the page the dashboard opens on. One card per heating room with the temperature,
 // the target (− / +), and the one reason the room is or is not heating right now. A card opens
-// to today's schedule and Boost / Pause / Reset; on wide screens the cards are always open.
+// to today in a chart (HeatingDay.js) and Boost / Pause / Reset; on wide screens the cards are
+// always open.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -21,6 +22,7 @@ import {
 import {
   BigTemp, clamp, cx, DayStrip, ErrorBox, fmtDuration, NoMotion, Presence, ProgressBar, roomNameFromPath, SPIN, Toggle,
 } from './ui';
+import HeatingDayChart, { useHeatingDay } from './HeatingDay';
 import styles from './HeatingTab.module.css';
 
 // Icons for the explanation from lib/heatingState.js (its `icon` keys).
@@ -84,9 +86,23 @@ function resolveMode(sc, opt) {
   return { mode: sc ? sc.mode : null, modeExpires: sc ? sc.modeExpires : null };
 }
 
+// Wide screens show every card open (HeatingTab.module.css has the same width).
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 900px)');
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return wide;
+}
+
 const OVERRIDE_STATES = new Set(['boost', 'pause', 'manual']);
 
-// Today's schedule as a strip: a segment per slot, warmer targets drawn warmer.
+// Today's schedule as a strip, for when Homey's history cannot be read: a segment per slot,
+// warmer targets drawn warmer.
 function DayTimeline({ slots, nowMin }) {
   const targets = slots.map((s) => s.target);
   const lo = Math.min(...targets);
@@ -102,9 +118,28 @@ function DayTimeline({ slots, nowMin }) {
   return <div className={styles.timeline}><DayStrip segments={segments} nowMin={nowMin} /></div>;
 }
 
+// The day's chart: what Homey logged, what is live, and the schedule ahead.
+function RoomDay({ room, d, slots, now, nowMin, visible }) {
+  // A plug room's sensor is known once the devices are loaded.
+  const ready = !!(room.thermostatId || d.sensorId);
+  const { day, failed } = useHeatingDay(room.key, d.sensorId, visible && ready, now);
+  if (failed && !day) return <DayTimeline slots={slots} nowMin={nowMin} />;
+  // Boost, Pause and a target set by hand last until modeExpires; the schedule takes over there.
+  const hold = OVERRIDE_STATES.has(d.mode) && d.modeExpires > now
+    ? Math.min(1440, nowMin + Math.ceil((d.modeExpires - now) / 60000)) : null;
+  const plugCount = d.kind === 'plug' ? d.plugCount : 0;
+  return (
+    <HeatingDayChart
+      label={room.label} day={day} slots={slots} nowMin={nowMin} plugCount={plugCount}
+      live={{ temp: d.temp, target: d.setTarget, demand: plugCount > 0 ? (d.plugsOn / plugCount) * 100 : d.power }}
+      hold={hold} paused={d.mode === 'pause'}
+    />
+  );
+}
+
 // One heating room. `d` is roomData(room) (null when the thermostat is missing), `why` the
 // explanation from lib/heatingState.js.
-function RoomCard({ room, d, why, now, nowMin, slots, open, onToggle, systemOff, onAdjust, actions }) {
+function RoomCard({ room, d, why, now, nowMin, slots, open, visible, onToggle, systemOff, onAdjust, actions }) {
   const bodyId = `heat-${room.key}`;
   if (!d) {
     return (
@@ -223,7 +258,7 @@ function RoomCard({ room, d, why, now, nowMin, slots, open, onToggle, systemOff,
                   )}
                 </span>
               </div>
-              <DayTimeline slots={slots} nowMin={nowMin} />
+              <RoomDay room={room} d={d} slots={slots} now={now} nowMin={nowMin} visible={visible} />
             </div>
           )}
 
@@ -343,6 +378,7 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
       const contact = zoneDevs.find((d) => 'alarm_contact' in d.capabilities);
       base = {
         kind: 'plug',
+        sensorId: sensor ? sensor.id : null, // its history is the room's
         temp: sensor ? sensor.capabilities.measure_temperature : null,
         power: null,
         humidity: sensor ? (sensor.capabilities.measure_humidity ?? null) : null,
@@ -500,6 +536,7 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
   const masterOff = heatingEnabled === false;
 
   // Which cards are open on a phone (wide screens show them all open).
+  const wide = useWide();
   const [openRooms, setOpenRooms] = useState({});
   useEffect(() => {
     try { setOpenRooms(JSON.parse(localStorage.getItem('heating_open') || '{}')); } catch { /* ignore */ }
@@ -575,7 +612,7 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
             <RoomCard
               key={room.key} room={room} d={d} why={why} now={now} nowMin={nowMin}
               slots={slotsFor(room)}
-              open={!!openRooms[room.key]} onToggle={() => toggleOpen(room.key)}
+              open={!!openRooms[room.key]} visible={wide || !!openRooms[room.key]} onToggle={() => toggleOpen(room.key)}
               systemOff={masterOff} onAdjust={(delta) => adjustTarget(room, d, delta)} actions={actions}
             />
           );

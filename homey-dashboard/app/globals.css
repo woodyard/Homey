@@ -72,6 +72,12 @@
   --meter-2: #12a594;
   --price: #e0a100;              /* Strøm: price of a kWh, and a dear one */
   --price-high: #e34948;
+  --demand-0: rgba(11, 132, 198, 0.1); /* Varme: heat asked for, from none to full power */
+  --demand-1: #ffe08a;
+  --demand-2: #ffc04d;
+  --demand-3: #fb9432;
+  --demand-4: #ee6524;
+  --demand-5: #d63a1f;
   --toggle-off: #d3ccc1;
   --knob: #ffffff;
 
@@ -140,6 +146,12 @@
     --meter-2: #14a08f;
     --price: #c98500;
     --price-high: #e66767;
+    --demand-0: rgba(76, 194, 245, 0.12);
+    --demand-1: #5c4318;
+    --demand-2: #8f5a14;
+    --demand-3: #bd6416;
+    --demand-4: #e2661c;
+    --demand-5: #ff6038;
     --toggle-off: #45403a;
     --knob: #faf7f2;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -200,6 +212,12 @@
   --meter-2: #14a08f;
   --price: #c98500;
   --price-high: #e66767;
+  --demand-0: rgba(76, 194, 245, 0.12);
+  --demand-1: #5c4318;
+  --demand-2: #8f5a14;
+  --demand-3: #bd6416;
+  --demand-4: #e2661c;
+  --demand-5: #ff6038;
   --toggle-off: #45403a;
   --knob: #faf7f2;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);

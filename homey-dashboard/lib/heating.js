@@ -68,7 +68,7 @@ const DAY_MS = 86400000;
 const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Copenhagen', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 /** The calendar date in Copenhagen at `ms`, as 'YYYY-MM-DD'. */
-const isoDate = (ms) => dateFmt.format(new Date(ms));
+export const isoDate = (ms) => dateFmt.format(new Date(ms));
 // Whole dates are handled as UTC midnights, so the arithmetic has no summer time in it.
 const dateMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
 

@@ -149,7 +149,7 @@ again a minute later. Good to know:
   stream) and the open tab
 - `app/AppChrome.js` — top bar, navigation (bottom bar on phones, tabs on wide screens) and the menu
 - `app/HeatingTab.js`, `LightingTab.js`, `WeatherTab.js`, `OtherTab.js`, `TemperatureTab.js`, `EnergyTab.js`, `ActivityTab.js` —
-  one file per tab; `app/ui.js` and `app/LightTile.js` hold the controls they share
+  one file per tab; `app/HeatingDay.js` is the day's chart on a Varme card; `app/ui.js` and `app/LightTile.js` hold the controls they share
 - `app/globals.css` — design tokens (light/dark theme) and shared classes; `app/*.module.css` hold each view's own styles
 - `app/api/auth/*` — OAuth login/callback/logout/status routes
 - `app/api/homey/*` — proxies that call your Homey via the Athom Cloud API
@@ -159,6 +159,14 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.14.0** (2026-12-15) — Varme: an open card shows the room's day in one chart instead of the strip
+  with the schedule. The temperature so far is filled by how much heat the room asked for, from yellow
+  to red (blue-grey where it asked for none), and the target is a stepped line that goes on, dashed,
+  through the rest of the day. Claras værelse has no valve: there the colour says whether one or both
+  radiators were on, and the line is the plan. The curve is smoothed, as the sensors report in steps of
+  0.1°; touch the chart to read the measured value at a time. The history comes from
+  Homey's Insights (`/api/homey/heating/history`, `lib/heatingHistory.js`), read while a card is open
+  and at most every four minutes per room; without it the card falls back to the strip.
 - **2.13.0** (2026-12-15) — Strøm has a new view, Priser: what a kWh costs hour by hour from now on,
   with tariffs, tax and VAT, through today and (from around 13) tomorrow. The price now, the cheapest
   and the dearest hour stand at the top; tap an hour to see how much of it is tariffs and tax. Strøm

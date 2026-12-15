@@ -1,0 +1,262 @@
+'use client';
+
+// Today in one heating room as one chart on its Varme card: the temperature, filled below by how
+// much heat the room asked for (yellow for a little, red for full power), and the target as a
+// stepped line that goes on, dashed, through the rest of the day's schedule.
+
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { fmtMinutes } from '../lib/adaptiveLighting';
+import { isoDate } from '../lib/heating';
+import { DEMAND_LEVELS, demandLevel, heatingDay, stepAt, tempAt } from '../lib/heatingHistory';
+import { clamp, cx } from './ui';
+import styles from './HeatingDay.module.css';
+
+const REFRESH_MS = 5 * 60000; // Homey logs a value per 5 minutes
+const STEP = 5;
+const demandColor = (level) => `var(--demand-${level})`;
+const deg = (v) => `${Math.round(v * 10) / 10}°`;
+
+/**
+ * The room's day from /api/homey/heating/history, read while the card is open (`visible`).
+ * { day, failed }: `day` is null until it is read; after midnight the old day is dropped.
+ */
+export function useHeatingDay(roomKey, sensorId, visible, now) {
+  const [state, setState] = useState({ day: null, failed: false });
+  const today = isoDate(now);
+  useEffect(() => {
+    if (!visible) return undefined;
+    let cancelled = false;
+    let readAt = 0;
+    async function load() {
+      if (document.hidden || Date.now() - readAt < REFRESH_MS - 1000) return;
+      readAt = Date.now();
+      try {
+        const query = new URLSearchParams({ room: roomKey, ...(sensorId ? { sensor: sensorId } : {}) });
+        const r = await fetch(`/api/homey/heating/history?${query}`);
+        if (!r.ok) throw new Error(String(r.status));
+        const day = await r.json();
+        if (!cancelled) setState({ day, failed: false });
+      } catch {
+        if (!cancelled) setState((prev) => ({ ...prev, failed: true })); // keep what was read before
+      }
+    }
+    load();
+    const iv = setInterval(load, REFRESH_MS);
+    document.addEventListener('visibilitychange', load);
+    return () => { cancelled = true; clearInterval(iv); document.removeEventListener('visibilitychange', load); };
+  }, [roomKey, sensorId, visible, today]);
+  const day = state.day && state.day.date === today ? state.day : null;
+  return { day, failed: state.failed };
+}
+
+function useWidth(ref) {
+  const [width, setWidth] = useState(320);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return undefined;
+    const update = () => { const w = Math.round(node.clientWidth); if (w > 0) setWidth(w); };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
+// Horizontal pieces of a target line; pieces that touch are joined by an upright one.
+function stepPath(runs, x, y) {
+  return runs.map((r, i) => {
+    const joined = i > 0 && runs[i - 1].end === r.start;
+    return `${joined ? 'L' : 'M'} ${x(r.start)} ${y(r.value)} L ${x(r.end)} ${y(r.value)}`;
+  }).join(' ');
+}
+
+/**
+ * day: from useHeatingDay (null while loading: the chart then shows the plan alone)
+ * live: { temp, target, demand } now; hold / paused: see heatingDay()
+ * plugCount: number of radiators in a plug room (0 = a valve with a heating power in %)
+ */
+export default function HeatingDayChart({ label, day, slots, nowMin, live, hold, paused, plugCount = 0 }) {
+  const wrapRef = useRef(null);
+  const releaseRef = useRef(null);
+  const [at, setAt] = useState(null); // the minute being read off
+  const clipId = `heat-day-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const W = useWidth(wrapRef);
+  const H = W < 420 ? 148 : 176;
+  const m = { left: 26, right: 2, top: 4, bottom: 20 };
+  const bottom = H - m.bottom;
+
+  useEffect(() => () => clearTimeout(releaseRef.current), []);
+
+  // The card renders every second; the day only changes with its data.
+  const slotsKey = JSON.stringify(slots);
+  const data = useMemo(
+    () => heatingDay({ history: day, slots, nowMin, live: { temp: live.temp, target: live.target }, hold, paused }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [day, slotsKey, nowMin, live.temp, live.target, hold, paused],
+  );
+  // `curve` is the temperature as drawn, `temp` as measured: what is read off is measured.
+  const { temp, curve, pastTarget, nextTarget, bands, logged, yMin, yMax } = data;
+
+  const x = (min) => Math.round((m.left + (min / 1440) * (W - m.left - m.right)) * 10) / 10;
+  const y = (v) => Math.round((m.top + ((yMax - v) / (yMax - yMin)) * (bottom - m.top)) * 10) / 10;
+
+  const line = curve.map(([min, v], i) => `${i ? 'L' : 'M'} ${x(min)} ${y(v)}`).join(' ');
+  const end = curve[curve.length - 1];
+  const area = curve.length > 1 ? `${line} L ${x(end[0])} ${bottom} L ${x(curve[0][0])} ${bottom} Z` : null;
+
+  const span = yMax - yMin;
+  const tickStep = span <= 4.5 ? 1 : span <= 10 ? 2 : 5;
+  const ticks = [];
+  for (let v = Math.ceil(yMin / tickStep) * tickStep; v < yMax; v += tickStep) {
+    if (y(v) > m.top + 6 && y(v) < bottom - 8) ticks.push(v);
+  }
+
+  // Each stretch of the day with its own target gets its number, above or below the line where it
+  // covers least of the temperature.
+  const stretches = [];
+  for (const r of [...pastTarget, ...nextTarget]) {
+    const last = stretches[stretches.length - 1];
+    if (last && last.value === r.value && last.end === r.start) last.end = r.end;
+    else stretches.push({ ...r });
+  }
+  const labels = stretches.filter((r) => r.value >= yMin && x(r.end) - x(r.start) >= 34).map((r) => {
+    const text = deg(r.value);
+    const w = text.length * 6.6 + 8;
+    let best = null;
+    // Middle first: another place has to be clearer of the temperature, not just as good.
+    for (const part of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+      const cx0 = clamp(x(r.start + (r.end - r.start) * part), x(r.start) + w / 2, x(r.end) - w / 2);
+      for (const side of [-11, 11]) {
+        const cy = clamp(y(r.value) + side, m.top + 8, bottom - 9);
+        const gap = Math.min(16, ...curve.filter(([min]) => Math.abs(x(min) - cx0) <= w / 2).map(([, v]) => Math.abs(y(v) - cy)));
+        if (!best || gap > best.gap + 1) best = { gap, cx: cx0, cy };
+      }
+    }
+    return { key: r.start, text, w, ...best };
+  });
+
+  // What the chart says at a minute: the colour `mark`, `label` value `unit`, and a `name`
+  // that is only read aloud.
+  function readAt(min) {
+    const out = [];
+    const t = tempAt(temp, min);
+    if (t != null) out.push({ key: 'temp', mark: <i className={styles.keyTemp} />, name: 'Temperatur ', value: `${t.toFixed(1)}°` });
+    const run = [...pastTarget, ...nextTarget].find((r) => min >= r.start && min < r.end);
+    if (run) out.push({ key: 'target', mark: <i className={styles.keyTarget} />, label: min < nowMin && !logged ? 'Plan ' : 'Mål ', value: deg(run.value) });
+    if (min <= nowMin && day && day.demand && day.demand.length) {
+      // Homey's log is some minutes behind: right now is the live value.
+      const v = min === nowMin && live.demand != null ? live.demand : stepAt(day.demand, min);
+      if (v != null) {
+        const mark = <i className={styles.keyLevel} style={{ background: demandColor(demandLevel(v)) }} />;
+        out.push(plugCount > 0
+          ? { key: 'demand', mark, value: `${Math.round((v / 100) * plugCount)} af ${plugCount}`, unit: ' radiatorer' }
+          : { key: 'demand', mark, label: 'Varme ', value: `${Math.round(v)}%` });
+      }
+    }
+    return out;
+  }
+  const reading = at != null ? readAt(at) : null;
+  const atTemp = at != null ? tempAt(curve, at) : null;
+
+  function onPointer(e) {
+    const rect = wrapRef.current.getBoundingClientRect();
+    const min = ((e.clientX - rect.left - m.left) / (rect.width - m.left - m.right)) * 1440;
+    clearTimeout(releaseRef.current);
+    setAt(clamp(Math.round(min / STEP) * STEP, 0, 1435));
+  }
+  // A finger lifts to let the eye read: the reading stays a little while.
+  function onLeave(e) {
+    clearTimeout(releaseRef.current);
+    if (e.pointerType === 'mouse') setAt(null);
+    else releaseRef.current = setTimeout(() => setAt(null), 5000);
+  }
+  function onKey(e) {
+    const move = { ArrowLeft: -15, ArrowRight: 15, PageDown: -60, PageUp: 60 }[e.key];
+    if (move) { e.preventDefault(); setAt((v) => clamp((v ?? Math.round(nowMin / STEP) * STEP) + move, 0, 1435)); }
+    else if (e.key === 'Escape') setAt(null);
+  }
+
+  const shown = at ?? nowMin;
+  // The colours in use: a room with two radiators has two of them, a valve all five.
+  const keyLevels = plugCount > 0
+    ? Array.from({ length: plugCount }, (_, i) => demandLevel(((i + 1) / plugCount) * 100))
+    : Array.from({ length: DEMAND_LEVELS }, (_, i) => i + 1);
+
+  return (
+    <div className={styles.day}>
+      <div className={styles.top}>
+        {reading ? (
+          <div className={styles.reading}>
+            <b>{fmtMinutes(at)}</b>
+            {reading.map((r) => <span key={r.key}>{r.mark}<span>{r.label}<b>{r.value}</b>{r.unit}</span></span>)}
+          </div>
+        ) : (
+          <div className={styles.legend}>
+            <span><i className={styles.keyTemp} />Temperatur</span>
+            <span><i className={styles.keyTarget} />Mål</span>
+            <span>
+              <i className={styles.keyDemand}>{keyLevels.map((l) => <i key={l} style={{ background: demandColor(l) }} />)}</i>
+              {plugCount > 0 ? `Radiatorer ${keyLevels.length > 1 ? `1–${plugCount}` : ''}` : 'Varmebehov'}
+            </span>
+          </div>
+        )}
+      </div>
+      <div
+        ref={wrapRef} className={styles.plot} style={{ height: H }}
+        role="slider" tabIndex={0} aria-label={`${label}: dagens temperatur, mål og varmebehov`}
+        aria-valuemin={0} aria-valuemax={1440} aria-valuenow={shown}
+        aria-valuetext={`${fmtMinutes(shown)}: ${readAt(shown).map((r) => `${r.name || r.label || ''}${r.value}${r.unit || ''}`).join(', ')}`}
+        onPointerDown={onPointer} onPointerMove={onPointer} onPointerLeave={onLeave} onKeyDown={onKey} onBlur={() => setAt(null)}
+      >
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+          <defs>
+            <clipPath id={`${clipId}-plot`}><rect x={m.left} y={m.top} width={W - m.left - m.right} height={bottom - m.top} /></clipPath>
+            {area && <clipPath id={`${clipId}-area`}><path d={area} /></clipPath>}
+          </defs>
+          {ticks.map((v) => (
+            <g key={v}>
+              <line x1={m.left} x2={W - m.right} y1={y(v)} y2={y(v)} className={styles.grid} />
+              <text x={m.left - 5} y={y(v) + 3.5} textAnchor="end" className={styles.axis}>{v}°</text>
+            </g>
+          ))}
+          {area && (
+            <g clipPath={`url(#${clipId}-area)`} shapeRendering="crispEdges">
+              <rect x={m.left} y={m.top} width={x(nowMin) - m.left} height={bottom - m.top} style={{ fill: demandColor(0) }} />
+              {bands.filter((b) => b.value > 0).map((b) => (
+                <rect key={b.start} x={x(b.start)} y={m.top} width={x(b.end) - x(b.start)} height={bottom - m.top} style={{ fill: demandColor(b.value) }} />
+              ))}
+            </g>
+          )}
+          <line x1={m.left} x2={W - m.right} y1={bottom} y2={bottom} className={styles.grid} />
+          <g clipPath={`url(#${clipId}-plot)`}>
+            <path d={stepPath(pastTarget, x, y)} className={styles.targetHalo} />
+            <path d={stepPath(pastTarget, x, y)} className={styles.target} />
+            <path d={stepPath(nextTarget, x, y)} className={cx(styles.target, styles.targetNext)} />
+          </g>
+          {curve.length > 1 && <path d={line} className={styles.tempHalo} />}
+          {curve.length > 1 && <path d={line} className={styles.temp} />}
+          <line x1={x(nowMin)} x2={x(nowMin)} y1={m.top} y2={bottom} className={styles.now} />
+          {end && at == null && <circle cx={x(end[0])} cy={y(end[1])} r={3.5} className={styles.dot} />}
+          {labels.map((l) => (
+            <g key={l.key}>
+              <rect x={l.cx - l.w / 2} y={l.cy - 8} width={l.w} height={16} rx={5} className={styles.labelBg} />
+              <text x={l.cx} y={l.cy + 4} textAnchor="middle" className={styles.label}>{l.text}</text>
+            </g>
+          ))}
+          {at != null && (
+            <g>
+              <line x1={x(at)} x2={x(at)} y1={m.top} y2={bottom} className={styles.cross} />
+              {atTemp != null && <circle cx={x(at)} cy={y(atTemp)} r={3.5} className={styles.dot} />}
+            </g>
+          )}
+          {[0, 6, 12, 18, 24].map((h) => (
+            <text key={h} x={x(h * 60)} y={H - 5} textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'} className={styles.axis}>
+              {String(h).padStart(2, '0')}
+            </text>
+          ))}
+        </svg>
+      </div>
+    </div>
+  );
+}
