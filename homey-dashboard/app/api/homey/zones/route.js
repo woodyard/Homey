@@ -4,7 +4,7 @@ import { homeyFetch } from '../../../../lib/homey';
 
 // Diagnostic: raw zone info so we can see what to order rooms by.
 export async function GET() {
-  const session = readSession();
+  const session = await readSession();
   if (!session) {
     return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   }

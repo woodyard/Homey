@@ -9,7 +9,7 @@ export async function GET(request) {
   const code = searchParams.get('code');
   const state = searchParams.get('state');
   const error = searchParams.get('error');
-  const expectedState = cookies().get(STATE_COOKIE_NAME)?.value;
+  const expectedState = (await cookies()).get(STATE_COOKIE_NAME)?.value;
   const base = getBaseUrl();
 
   if (error) {

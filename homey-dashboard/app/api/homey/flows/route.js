@@ -3,7 +3,7 @@ import { readSession, persistSession } from '../../../../lib/sessionCookie';
 import { homeyFetch } from '../../../../lib/homey';
 
 export async function GET() {
-  const session = readSession();
+  const session = await readSession();
   if (!session) {
     return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   }

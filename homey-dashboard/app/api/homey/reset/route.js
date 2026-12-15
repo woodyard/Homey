@@ -7,7 +7,7 @@ import { homeyFetch } from '../../../../lib/homey';
 // OAuth Web API clients cannot run HomeyScript directly (app scopes are blocked),
 // so we trigger the flow instead — that needs only the homey.flow.start scope.
 export async function POST(request) {
-  const session = readSession();
+  const session = await readSession();
   if (!session) {
     return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   }

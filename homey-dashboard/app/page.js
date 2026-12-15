@@ -5,13 +5,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, CloudSun, Flame, LayoutGrid, Lightbulb, LoaderCircle, Plug, Thermometer,
+  Activity, CloudSun, Flame, LayoutGrid, Lightbulb, LoaderCircle, Plug, Thermometer, Zap,
 } from 'lucide-react';
 import AppChrome from './AppChrome';
 import HeatingTab from './HeatingTab';
 import LightingTab from './LightingTab';
 import WeatherTab from './WeatherTab';
 import TemperatureTab from './TemperatureTab';
+import EnergyTab from './EnergyTab';
 import ActivityTab from './ActivityTab';
 import OtherTab from './OtherTab';
 import { cx, ErrorBox, roomNameFromPath, SPIN } from './ui';
@@ -27,7 +28,7 @@ const LOUD_CAPS = new Set([
   'command_start', 'command_stop', 'tado_presence_mode', 'vacuumcleaner_job_mode',
 ]);
 
-const APP_VERSION = '2.10.2';
+const APP_VERSION = '2.11.1';
 const REFRESH_SECONDS = 20;
 // When the live stream is connected, the fast poll is redundant — fall back to a
 // slow background re-sync (keeps the flows list fresh and recovers a stalled stream).
@@ -46,6 +47,7 @@ const TABS = [
   ['weather', 'Vejr', CloudSun],
   ['other', 'Andet', LayoutGrid],
   ['temperatures', 'Temperaturer', Thermometer, 'Temp.'],
+  ['energy', 'Strøm', Zap],
   ['activity', 'Aktivitet', Activity],
 ];
 const NAV_TABS = ['heating', 'lighting', 'weather', 'other']; // in the bar; the rest live in the menu
@@ -381,6 +383,7 @@ export default function Page() {
             {tab === 'heating' && <HeatingTab devices={devices} zones={zones} flows={flows} onControl={controlDevice} onReload={reload} />}
             {tab === 'lighting' && <LightingTab devices={devices} zones={zones} flows={flows} alStatus={alStatus} alVars={alVars} onControl={controlDevice} onReload={reload} />}
             {tab === 'temperatures' && <TemperatureTab />}
+            {tab === 'energy' && <EnergyTab />}
             {tab === 'other' && <OtherTab devices={devices} flows={flows} onControl={controlDevice} onReload={reload} />}
             {tab === 'activity' && <ActivityTab feed={feed} />}
           </>

@@ -7,7 +7,7 @@ import { homeyFetch } from '../../../../lib/homey';
 // profile and the values it actually applied. Read-only; status is null until the
 // script has published once (the UI then falls back to its own guess).
 export async function GET() {
-  const session = readSession();
+  const session = await readSession();
   if (!session) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   try {
     const vars = await homeyFetch(session, '/api/manager/logic/variable');

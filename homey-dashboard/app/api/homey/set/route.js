@@ -28,7 +28,7 @@ const CAP_STAGES = [
 const CAPS = CAP_STAGES.flat();
 
 export async function POST(request) {
-  const session = readSession();
+  const session = await readSession();
   if (!session) {
     return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   }

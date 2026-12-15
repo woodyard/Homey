@@ -23,7 +23,7 @@ const stateOf = ({ school, until }) => ({
 });
 
 export async function GET() {
-  const session = readSession();
+  const session = await readSession();
   if (!session) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   try {
     const vars = await readVars(session);
@@ -45,7 +45,7 @@ async function setPlug(session, on) {
 }
 
 export async function POST(request) {
-  const session = readSession();
+  const session = await readSession();
   if (!session) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   const body = await request.json().catch(() => ({}));
   const cancel = body?.cancel === true;

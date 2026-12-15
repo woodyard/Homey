@@ -4,7 +4,7 @@ import { homeyFetch } from '../../../../lib/homey';
 
 // Homey Timeline notifications — merged into the Live activity feed.
 export async function GET() {
-  const session = readSession();
+  const session = await readSession();
   if (!session) {
     return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   }

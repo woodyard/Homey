@@ -16,3 +16,7 @@ services:
       - COOKIE_SECRET=${COOKIE_SECRET}
       # Public https URL the browser reaches this at; must match the registered OAuth redirect URI.
       - APP_BASE_URL=${APP_BASE_URL}
+      # Electricity use (Strøm), optional: the token from eloverblik.dk, valid for a year, and the
+      # id of the one Homey whose users may see it (the tab shows the id while this is missing).
+      - ENERGINET_API=${ENERGINET_API:-}
+      - ENERGINET_HOMEY_ID=${ENERGINET_HOMEY_ID:-}

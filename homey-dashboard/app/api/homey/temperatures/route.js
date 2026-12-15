@@ -42,7 +42,7 @@ function isTemperatureCap(capId) {
 }
 
 export async function GET(request) {
-  const session = readSession();
+  const session = await readSession();
   if (!session) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
 
   const { searchParams } = new URL(request.url);

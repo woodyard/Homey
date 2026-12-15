@@ -14,7 +14,7 @@ export const runtime = 'nodejs';
 const POLL_MS = 2500;
 
 export async function GET(request) {
-  const session = readSession();
+  const session = await readSession();
   if (!session) return new Response('unauthorized', { status: 401 });
 
   const encoder = new TextEncoder();

@@ -5,7 +5,7 @@ import { buildZonePaths, buildZoneOrders } from '../../../../lib/zones';
 import { capChoices, capLabels } from '../../../../lib/capLabels';
 
 export async function GET() {
-  const session = readSession();
+  const session = await readSession();
   if (!session) {
     return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   }

@@ -2,7 +2,7 @@
 
 A small Next.js app, hosted on Vercel and on a NAS, that shows and controls your Homey: heating
 per room, rooms with their lights and climate, the adaptive-lighting schedules, weather,
-temperature history, and an activity feed built from Homey's notifications and from watching
+temperature history, electricity use per meter, and an activity feed built from Homey's notifications and from watching
 device state changes (the closest available proxy for "a flow or script just ran" — Homey's API
 does not expose a true "currently running" signal for flows).
 
@@ -85,6 +85,8 @@ One-time setup (Synology DSM):
    ATHOM_CLIENT_SECRET=...
    COOKIE_SECRET=...            # openssl rand -hex 32
    APP_BASE_URL=https://homey.your-nas.example   # the HTTPS URL you reach it at
+   ENERGINET_API=...            # optional, see "Electricity use"
+   ENERGINET_HOMEY_ID=...       # optional, see "Electricity use"
    ```
    If an older, hand-built container is running, copy the values from its `.env` (or from
    Container Manager → container → Settings → Environment). Then **stop and delete that
@@ -110,21 +112,53 @@ with a TLS cert (Synology/Unraid both support this), then:
 The server still reaches Homey via the Athom cloud relay (using your OAuth session); a future
 step can switch it to Homey's **local** API + Socket.IO for true event-push and lowest latency.
 
+## Electricity use (Strøm)
+
+The Strøm tab reads the meters' hourly use from Energinet's [Eloverblik](https://eloverblik.dk). It
+needs two environment variables on the server:
+
+- `ENERGINET_API` — a token made on eloverblik.dk. It is valid
+  for a year; after that the tab says the key is refused, and a new one takes its place.
+- `ENERGINET_HOMEY_ID` — the id of the Homey whose users may see the figures. Anyone with an Athom
+  account can sign in to the dashboard, and the meters belong to the server, not to the signed-in
+  user. Until it matches, the tab shows nothing but the id of the signed-in user's own Homey, to copy.
+
+`update.sh` does not update `docker-compose.yml` on the NAS: copy the two new lines from
+`nas/docker-compose.yml` by hand. They take effect when the container is next recreated: with the
+next new image, or at once with `docker compose up -d` in that folder. Set them on the NAS only:
+on Vercel the memory cache is lost between calls, so Energinet would be asked far too often.
+
+The meters and their names (the ones given on eloverblik.dk) are looked up at run time. Readings
+arrive a day or two late, and the grid company has up to five working days. The server keeps them
+in memory for three hours and the access token for a day, as Energinet asks for few calls.
+
 ## Project structure
 
 - `app/page.js` — the shell: sign-in state, the shared Homey data (polls every 20s, or the live
   stream) and the open tab
 - `app/AppChrome.js` — top bar, navigation (bottom bar on phones, tabs on wide screens) and the menu
-- `app/HeatingTab.js`, `LightingTab.js`, `WeatherTab.js`, `OtherTab.js`, `TemperatureTab.js`, `ActivityTab.js` —
+- `app/HeatingTab.js`, `LightingTab.js`, `WeatherTab.js`, `OtherTab.js`, `TemperatureTab.js`, `EnergyTab.js`, `ActivityTab.js` —
   one file per tab; `app/ui.js` and `app/LightTile.js` hold the controls they share
 - `app/globals.css` — design tokens (light/dark theme) and shared classes; `app/*.module.css` hold each view's own styles
 - `app/api/auth/*` — OAuth login/callback/logout/status routes
 - `app/api/homey/*` — proxies that call your Homey via the Athom Cloud API
+- `app/api/energy` / `lib/eloverblik.js` — electricity use from Eloverblik, cached in memory
 - `lib/homey.js` — Athom/Homey API client (token refresh, delegation login)
 - `lib/sessionCookie.js` / `lib/crypto.js` — encrypted cookie session storage
 
 ## Version history
 
+- **2.11.1** (2026-12-15) — Next.js 14.2.5 → 16.5.1 and React 18 → 19: 14.x no longer gets security
+  fixes, and `npm audit` listed critical holes. The image runs on Node 24 (was 20). The image
+  endpoint (`/_next/image`), which the app never used, is off. Fixed on the NAS: Log af sent the
+  browser to http://localhost:3000, as the address was fixed when the image was built; it now goes
+  to `APP_BASE_URL`.
+- **2.11.0** (2026-12-15) — New tab, Strøm (in the menu): electricity use per meter from Eloverblik,
+  with the names given there. Dag shows the hours of a day, Måned the days, År the last 12 whole
+  months; each bar stacks the meters. The figures above the chart (in all and per meter) are its
+  legend and its readout: tap a bar and they show that hour, day or month. A day is held up against
+  the last 30 days' average, a month against the same days last year. Only users of the Homey named
+  in `ENERGINET_HOMEY_ID` see it. Needs `ENERGINET_API`; see "Electricity use".
 - **2.10.2** (2026-12-02) — Vejr finds where the phone is each time the tab is opened, and again
   when the app comes back to the front with Vejr open (at most once a minute). The last position
   shows at once while the new one is found; if location is refused, that last position gets fresh

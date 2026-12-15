@@ -14,3 +14,7 @@ services:
       # Public base URL the browser reaches this at — MUST be https and match the
       # OAuth redirect URI you register, e.g. https://homey.your-nas.example
       - APP_BASE_URL=${APP_BASE_URL}
+      # Electricity use (Strøm), optional: the token from eloverblik.dk, valid for a year, and the
+      # id of the one Homey whose users may see it (the tab shows the id while this is missing).
+      - ENERGINET_API=${ENERGINET_API:-}
+      - ENERGINET_HOMEY_ID=${ENERGINET_HOMEY_ID:-}

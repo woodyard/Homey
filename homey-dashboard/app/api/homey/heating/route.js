@@ -11,7 +11,7 @@ async function findHeatingVar(session) {
 }
 
 export async function GET() {
-  const session = readSession();
+  const session = await readSession();
   if (!session) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   try {
     const vars = await homeyFetch(session, '/api/manager/logic/variable');
@@ -54,7 +54,7 @@ async function requestTarget(session, body) {
 // Master switch: set HeatingEnabled true/false. Turning it back on is the "on" the
 // user has no flow for — done directly here. With { room, target }: a plug room's target.
 export async function POST(request) {
-  const session = readSession();
+  const session = await readSession();
   if (!session) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   const body = await request.json().catch(() => ({}));
   if (body?.target !== undefined) {

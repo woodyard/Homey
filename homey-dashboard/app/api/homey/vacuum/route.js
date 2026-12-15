@@ -12,7 +12,7 @@ const FLOW = 'vacuum - rooms';
 const CODE = /^[A-Za-z0-9]{1,6}$/;
 
 export async function POST(request) {
-  const session = readSession();
+  const session = await readSession();
   if (!session) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));

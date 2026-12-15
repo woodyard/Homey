@@ -5,7 +5,7 @@ import { homeyFetch } from '../../../../lib/homey';
 // Diagnostic: for each light, dump the fields that might indicate grouping so we can
 // tell group devices from their member bulbs and hide the members on the tiles.
 export async function GET() {
-  const session = readSession();
+  const session = await readSession();
   if (!session) {
     return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   }
