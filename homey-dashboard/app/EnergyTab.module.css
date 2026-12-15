@@ -1,4 +1,4 @@
-/* Strøm. Mobile first: view, period, figures (legend + readout), chart. */
+/* Strøm. Mobile first: view, period, figures (the meters' legend too), rows, comparison. */
 
 .tab { display: flex; flex-direction: column; gap: 12px; }
 
@@ -14,7 +14,6 @@
 /* ---------- figures ---------- */
 
 .scope { margin: 12px 0 8px; font-size: 13.5px; color: var(--muted); }
-.scopeOn { color: var(--text); font-weight: 600; }
 
 .figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 .figure { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -23,22 +22,79 @@
 .figureValue { font-size: 22px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.15; white-space: nowrap; }
 .figureValue small { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 .figureNote { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.figureCost { margin-top: 2px; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; }
 
-.dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.dot { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 
-/* ---------- chart ---------- */
+.paid { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); }
+.paid b { color: var(--text); }
 
-.chart { margin-top: 16px; min-height: 210px; border-radius: 10px; }
-.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+/* ---------- rows: kWh | use | hour/date/month | price | kr. ---------- */
+
+.rows { margin-top: 14px; font-variant-numeric: tabular-nums; }
+.rowHead, .row {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) 34px minmax(0, 1fr) 46px; align-items: center; gap: 6px;
+}
+.unpriced .rowHead, .unpriced .row { grid-template-columns: 38px minmax(0, 1fr) 34px; }
+.rowHead { padding-bottom: 4px; font-size: 11.5px; color: var(--muted); }
+
+.row {
+  width: 100%; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer;
+  font: inherit; font-size: 13px; color: var(--text-2); text-align: left; -webkit-tap-highlight-color: transparent;
+}
+.tick { text-align: center; color: var(--muted); }
+.num { text-align: right; }
+
+.track { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--chart-grid); }
+.track > i { display: block; flex: none; min-width: 2px; height: 100%; }
+/* From the middle and out to the left, with 2px of card between the meters. */
+.trackUse { flex-direction: row-reverse; }
+.trackUse > i { box-sizing: border-box; border-left: 0 solid var(--surface); }
+.trackUse > i:first-child { border-radius: 0; }
+.trackUse > i + i { border-right: 2px solid var(--surface); min-width: 4px; }
+.trackUse > i:last-child { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+
+.price { background: var(--price); }
+.priceHigh { background: var(--price-high); }
+.track > .price { border-radius: 0 5px 5px 0; overflow: hidden; }
+.track > .price > i { display: block; height: 100%; background: rgba(0, 0, 0, 0.3); }
+.keyTariffs { background: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)), var(--price); }
+
+.open { margin: 4px -8px; padding: 2px 8px 10px; border-radius: 12px; background: var(--chart-grid); }
+.detail { padding-top: 6px; font-size: 13.5px; color: var(--text-2); }
+.detail > b { color: var(--text); }
+.detail p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.detailLine { display: grid; grid-template-columns: minmax(0, 1fr) 92px 84px; gap: 8px; margin-top: 5px; text-align: right; }
+.detailLine > :first-child { display: flex; align-items: center; gap: 6px; text-align: left; }
+.detailSum { padding-top: 5px; border-top: 1px solid var(--divider); font-weight: 600; color: var(--text); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+.legend > span { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- comparison with last year ---------- */
+
+.compareTitle { margin: 2px 0 0; font-size: 17px; font-weight: 650; letter-spacing: -0.015em; }
+.compareText { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+.compareText b { color: var(--text); }
+.compareKey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.compareKey > :first-child { flex-basis: 100%; }
+.compareKey > span { display: flex; align-items: center; gap: 6px; }
+.compareKey b { color: var(--text); }
+.lineKey { flex: none; width: 14px; height: 0; border-top: 2px solid var(--text); }
+.lineKeyThen { border-color: var(--chart-axis); }
+.lineKeyRest { border-top-style: dashed; }
+
+.chart { margin-top: 8px; min-height: 150px; border-radius: 10px; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
 .axis { font-size: 11px; fill: var(--chart-axis); font-variant-numeric: tabular-nums; }
 .grid { stroke: var(--chart-grid); }
-.base { stroke: var(--border-strong); }
-.bar { transition: opacity 0.15s; }
-.barDim { opacity: 0.35; }
-.hit { cursor: pointer; }
-
-.line { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--divider); font-size: 13.5px; color: var(--muted); }
-.line b { color: var(--text); }
+.base, .cross { stroke: var(--border-strong); }
+.area { fill: var(--chart-grid); }
+.curve { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.curveThen { stroke: var(--chart-axis); }
+.curveRest { stroke-dasharray: 2 6; }
+.point { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
+.pointThen { fill: var(--chart-axis); }
 
 .foot { margin: 0 4px; font-size: 12.5px; color: var(--muted); }
 
@@ -51,4 +107,8 @@
   .title { flex: 0 0 240px; }
   .figures { grid-auto-columns: 170px; gap: 18px; }
   .figureValue { font-size: 28px; }
+  .rowHead, .row { grid-template-columns: 52px minmax(0, 1fr) 48px minmax(0, 1fr) 56px; gap: 12px; }
+  .unpriced .rowHead, .unpriced .row { grid-template-columns: 52px minmax(0, 1fr) 48px; }
+  .row:hover { background: var(--chart-grid); }
+  .detailLine { grid-template-columns: 160px 92px 84px; }
 }

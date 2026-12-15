@@ -69,7 +69,9 @@
   --chart-axis: #8f877b;
   --chart-night: linear-gradient(180deg, #14110e 0%, #221d17 100%);
   --meter-1: #2a78d6;            /* Strøm: one colour per electricity meter */
-  --meter-2: #c98500;
+  --meter-2: #12a594;
+  --price: #e0a100;              /* Strøm: price of a kWh, and a dear one */
+  --price-high: #e34948;
   --toggle-off: #d3ccc1;
   --knob: #ffffff;
 
@@ -135,6 +137,9 @@
     --chart-axis: #8e867b;
     --chart-night: linear-gradient(180deg, #0c0a09 0%, #1b1713 100%);
     --meter-1: #3987e5;
+    --meter-2: #14a08f;
+    --price: #c98500;
+    --price-high: #e66767;
     --toggle-off: #45403a;
     --knob: #faf7f2;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -192,6 +197,9 @@
   --chart-axis: #8e867b;
   --chart-night: linear-gradient(180deg, #0c0a09 0%, #1b1713 100%);
   --meter-1: #3987e5;
+  --meter-2: #14a08f;
+  --price: #c98500;
+  --price-high: #e66767;
   --toggle-off: #45403a;
   --knob: #faf7f2;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);

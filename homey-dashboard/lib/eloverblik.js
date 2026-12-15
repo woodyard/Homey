@@ -1,9 +1,11 @@
 // Server-side client for Energinet's Eloverblik customer API: electricity use per metering point.
 //   1. ENERGINET_API (the token made on eloverblik.dk, valid a year) -> data access token (24 h)
 //   2. the metering points and their details (the name given on eloverblik.dk is in the details only)
-//   3. time series per day (14 months) and per hour (the last month)
+//   3. time series per hour (this year and last), added up per day here: the price differs by the hour
 // Energinet asks for at most one new access token a day and few calls, so everything is kept in
 // memory. The metering points are looked up at run time: no id, address or name belongs in the code.
+
+import { priceAt, refreshPrices } from './elpris';
 
 const API = 'https://api.eloverblik.dk/customerapi/api';
 const TZ = 'Europe/Copenhagen'; // the meters' day; the container itself runs in UTC
@@ -15,10 +17,7 @@ const DATA_TTL = 3 * HOUR; // readings arrive about once a day
 const RETRY_AFTER = 60_000; // Energinet asks for a minute's wait after 429/503
 const TIMEOUT = 60_000;
 
-// 12 whole months plus the current one, and one more for the first days of a month, when the
-// month before still lacks its last days. Also gives last year's days to compare with.
-const MONTHS_BACK = 13;
-const HOUR_DAYS = 31;
+const HOUR_DAYS = 31; // how far back the tab gets single hours
 
 // On globalThis, so every copy of this module in the server process shares it.
 const store = globalThis.__eloverblik || (globalThis.__eloverblik = {
@@ -78,18 +77,29 @@ async function authed(path, body) {
 
 const pointsBody = (ids) => ({ meteringPoints: { meteringPoint: ids } });
 
-// [{ id, name }], ordered by id so a meter keeps its place (and colour) when it is renamed.
+// [{ id, name, area, tariffs: [{ owner, code }] }], ordered by id so a meter keeps its place (and
+// colour) when it is renamed. `area` is its spot price area, `tariffs` what it pays per kWh.
 async function loadMeters() {
   if (fresh(store.details, DETAILS_TTL)) return store.details.meters;
   const list = await authed('/meteringpoints/meteringpoints?includeAll=false');
   const ids = (list || []).map((m) => String(m.meteringPointId)).sort();
   if (!ids.length) throw new Error('Ingen målere på Eloverblik-kontoen');
   const details = await authed('/meteringpoints/meteringpoint/getdetails', pointsBody(ids));
-  const alias = new Map((details || [])
-    .filter((d) => d.success && d.result)
-    .map((d) => [String(d.result.meteringPointId), (d.result.meteringPointAlias || '').trim()]));
-  const meters = ids.map((id, i) => ({ id, name: alias.get(id) || `Måler ${i + 1}` }));
-  store.details = { at: Date.now(), meters };
+  const charges = await authed('/meteringpoints/meteringpoint/getcharges', pointsBody(ids))
+    .catch((e) => { console.error('Eloverblik, tariffer:', e.message); return null; }); // no prices, but the use
+  const byId = (results) => new Map((results || [])
+    .filter((r) => r.success && r.result)
+    .map((r) => [String(r.result.meteringPointId), r.result]));
+  const detailOf = byId(details);
+  const chargesOf = byId(charges);
+  const meters = ids.map((id, i) => ({
+    id,
+    name: (detailOf.get(id)?.meteringPointAlias || '').trim() || `Måler ${i + 1}`,
+    area: Number(detailOf.get(id)?.postcode) < 5000 ? 'DK2' : 'DK1', // east and west of Storebælt
+    tariffs: (chargesOf.get(id)?.tariffs || []).map((t) => ({ owner: t.owner, code: t.priceId })),
+  }));
+  // Without the tariffs, look them up again with the next load instead of tomorrow.
+  store.details = { at: charges ? Date.now() : 0, meters };
   return meters;
 }
 
@@ -101,11 +111,6 @@ function addDays(date, n) {
   const d = new Date(`${date}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
-}
-
-function monthsBefore(date, n) {
-  const [y, m] = date.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1 - n, 1)).toISOString().slice(0, 10);
 }
 
 const MINUTES = { PT15M: 15, PT1H: 60 };
@@ -147,35 +152,51 @@ const round = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
 async function loadData() {
   const meters = await loadMeters();
   const today = localDate(Date.now());
-  const daily = await loadSeries(meters, monthsBefore(today, MONTHS_BACK), today, 'Day');
-  const hourly = await loadSeries(meters, addDays(today, -HOUR_DAYS), today, 'Hour');
+  const from = `${Number(today.slice(0, 4)) - 1}-01-01`; // Eloverblik gives at most 730 days a call
+  const results = await loadSeries(meters, from, today, 'Hour');
 
-  const days = new Map(); // date -> kWh per meter, null where that meter has no reading yet
-  const hours = new Map(); // start of the hour -> { d, h, v }
+  const hours = new Map(); // start of the hour -> { t, d, h, v: kWh per meter, null where it has no reading }
   const through = meters.map(() => null); // the newest day each meter has
-  daily.forEach((result, m) => eachReading(result, (ms, date, kwh) => {
-    if (!days.has(date)) days.set(date, meters.map(() => null));
-    const v = days.get(date);
+  results.forEach((result, m) => eachReading(result, (ms, date, kwh) => {
+    const t = Math.floor(ms / HOUR) * HOUR;
+    if (!hours.has(t)) hours.set(t, { t, d: date, h: Number(hourFmt.format(t)), v: meters.map(() => null) });
+    const { v } = hours.get(t);
     v[m] = (v[m] || 0) + kwh;
     if (!through[m] || date > through[m]) through[m] = date;
   }));
-  hourly.forEach((result, m) => eachReading(result, (ms, date, kwh) => {
-    const t = Math.floor(ms / HOUR) * HOUR;
-    if (!hours.has(t)) hours.set(t, { d: date, h: Number(hourFmt.format(t)), v: meters.map(() => null) });
-    const { v } = hours.get(t);
-    v[m] = (v[m] || 0) + kwh;
-  }));
+  return { meters, from, through, hours: [...hours.values()].sort((a, b) => a.t - b.t) };
+}
 
+// The readings with their cost, as the tab gets them.
+function withPrices({ meters, through, hours }, priced) {
+  const none = () => meters.map(() => null);
+  const firstHour = addDays(localDate(Date.now()), -HOUR_DAYS);
+  const days = new Map();
+  const shownHours = [];
+  for (const { t, d, h, v } of hours) {
+    const p = priced ? meters.map((m) => priceAt(m, t, d, h)) : none();
+    const c = v.map((kwh, m) => (kwh == null || p[m] == null ? null : kwh * p[m].all));
+    if (d >= firstHour) shownHours.push({ d, h, v: v.map(round), c: c.map(round), p: round(p[0]?.all), q: round(p[0]?.tariffs) });
+    if (!days.has(d)) days.set(d, { d, v: none(), c: none(), g: 0, unpriced: none() });
+    const day = days.get(d);
+    v.forEach((kwh, m) => {
+      if (kwh == null) return;
+      day.v[m] = (day.v[m] || 0) + kwh;
+      if (c[m] == null) day.unpriced[m] = true; // the day's cost would be short of an hour
+      else { day.c[m] = (day.c[m] || 0) + c[m]; day.g += kwh * p[m].tariffs; }
+    });
+  }
   return {
     meters: meters.map(({ name }, i) => ({ name, through: through[i] })),
-    days: [...days].sort(([a], [b]) => a.localeCompare(b)).map(([d, v]) => ({ d, v: v.map(round) })),
-    hours: [...hours].sort(([a], [b]) => a - b).map(([, x]) => ({ ...x, v: x.v.map(round) })),
+    days: [...days.values()].map(({ d, v, c, g, unpriced }) => ({
+      d, v: v.map(round), c: c.map((x, m) => (unpriced[m] ? null : round(x))), g: round(g),
+    })),
+    hours: shownHours,
+    priced,
   };
 }
 
-// { meters: [{ name, through }], days: [{ d, v }], hours: [{ d, h, v }], stale? }, where v holds
-// one kWh value per meter. When Eloverblik fails, the last data is served with `stale` set.
-export async function getConsumption() {
+async function readings() {
   if (fresh(store.data, DATA_TTL)) return store.data.value;
   if (Date.now() - store.failedAt >= RETRY_AFTER) {
     // One load at a time, however many screens ask.
@@ -188,4 +209,14 @@ export async function getConsumption() {
   if (!store.error && store.data) return store.data.value;
   if (store.data) return { ...store.data.value, stale: true };
   throw store.error;
+}
+
+// { meters: [{ name, through }], days: [{ d, v, c, g }], hours: [{ d, h, v, c, p, q }], priced, stale? }:
+// v is kWh and c is kr. per meter; g is how much of the day's kr. is tariffs and tax. p is the hour's
+// price in kr./kWh and q its tariffs and tax. VAT is included. When Eloverblik fails, the last
+// readings are served with `stale` set; without prices, c, p and q are null and `priced` false.
+export async function getConsumption() {
+  const data = await readings();
+  const priced = await refreshPrices(data.meters, data.from);
+  return { ...withPrices(data, priced), ...(data.stale ? { stale: true } : {}) };
 }

@@ -132,6 +132,16 @@ The meters and their names (the ones given on eloverblik.dk) are looked up at ru
 arrive a day or two late, and the grid company has up to five working days. The server keeps them
 in memory for three hours and the access token for a day, as Energinet asks for few calls.
 
+The price of a kWh is worked out for every hour in `lib/elpris.js`: the spot price plus the meter's
+own tariffs and electricity tax (as they were on that day), plus VAT. Both come from Energinet's
+open data, [Energi Data Service](https://www.energidataservice.dk) (no key; spot prices from 1 October
+2025 on). It refuses after a few calls within a minute: the tab then shows the use alone and tries
+again a minute later. Two things to know:
+
+- The supplier's own markup per kWh is `SUPPLIER_MARKUP` in that file, 0 as the supplier sells at
+  the spot price. It is the same for every meter.
+- Subscriptions (supplier, grid company, Energinet) are left out, so the bill is higher than the sum.
+
 ## Project structure
 
 - `app/page.js` — the shell: sign-in state, the shared Homey data (polls every 20s, or the live
@@ -142,12 +152,17 @@ in memory for three hours and the access token for a day, as Energinet asks for 
 - `app/globals.css` — design tokens (light/dark theme) and shared classes; `app/*.module.css` hold each view's own styles
 - `app/api/auth/*` — OAuth login/callback/logout/status routes
 - `app/api/homey/*` — proxies that call your Homey via the Athom Cloud API
-- `app/api/energy` / `lib/eloverblik.js` — electricity use from Eloverblik, cached in memory
+- `app/api/energy` / `lib/eloverblik.js` / `lib/elpris.js` — electricity use from Eloverblik and its price per hour, cached in memory
 - `lib/homey.js` — Athom/Homey API client (token refresh, delegation login)
 - `lib/sessionCookie.js` / `lib/crypto.js` — encrypted cookie session storage
 
 ## Version history
 
+- **2.12.0** (2026-12-15) — Strøm shows what the power costs: the price of a kWh with tariffs, tax and
+  VAT, hour by hour, and the kr. per meter. The bar chart gave way to rows, newest first: the use to the
+  left, the price to the right, red from 3 kr., its darker part being tariffs and tax. Tap a row for
+  its figures per meter. Måned and År are held up against the year before in a chart that adds up day
+  by day, with a forecast for the rest. År is now the calendar year, with last year a step back.
 - **2.11.1** (2026-12-15) — Next.js 14.2.5 → 16.5.1 and React 18 → 19: 14.x no longer gets security
   fixes, and `npm audit` listed critical holes. The image runs on Node 24 (was 20). The image
   endpoint (`/_next/image`), which the app never used, is off. Fixed on the NAS: Log af sent the
