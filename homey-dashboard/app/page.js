@@ -15,6 +15,8 @@ import TemperatureTab from './TemperatureTab';
 import EnergyTab from './EnergyTab';
 import ActivityTab from './ActivityTab';
 import OtherTab from './OtherTab';
+import { APP_VERSION } from '../lib/version';
+import { useAppUpdate } from './useAppUpdate';
 import { cx, ErrorBox, roomNameFromPath, SPIN } from './ui';
 import styles from './page.module.css';
 
@@ -28,7 +30,6 @@ const LOUD_CAPS = new Set([
   'command_start', 'command_stop', 'tado_presence_mode', 'vacuumcleaner_job_mode',
 ]);
 
-const APP_VERSION = '2.16.1';
 const REFRESH_SECONDS = 20;
 // When the live stream is connected, the fast poll is redundant — fall back to a
 // slow background re-sync (keeps the flows list fresh and recovers a stalled stream).
@@ -82,6 +83,7 @@ export default function Page() {
   const refreshingRef = useRef(false);
   const refreshRef = useRef(() => {});
   const liveRef = useRef(false);
+  const updateApp = useAppUpdate();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -353,7 +355,7 @@ export default function Page() {
       <AppChrome
         tabs={TABS} primary={NAV_TABS} tab={tab} onSelect={selectTab}
         dateLabel={dateLabel} timeLabel={timeLabel} signedIn={signedIn} homeyName={homeyName} version={APP_VERSION}
-        liveEnabled={LIVE_ENABLED} live={live} refreshing={refreshing} countdown={countdown} onRefresh={reload}
+        liveEnabled={LIVE_ENABLED} live={live} refreshing={refreshing} countdown={countdown} onRefresh={() => { reload(); updateApp(); }}
         themePref={themePref} onTheme={setTheme}
       />
 
