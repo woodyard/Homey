@@ -269,6 +269,12 @@ const scenarios = {
   clara_target_bad_json: { args: ['Clara'], setup: () => { devices.cmotion.capabilitiesObj.measure_temperature.value = 18.0; logicVars.v4 = { id: 'v4', name: 'HeatingTargetRequest', type: 'string', value: '{not json' }; setState(CL, {}); } },
   clara_target_empty_variable: { args: ['Clara', 'target'], setup: () => { devices.cmotion.capabilitiesObj.measure_temperature.value = 18.0; logicVars.v4 = { id: 'v4', name: 'HeatingTargetRequest', type: 'string', value: '' }; setState(CL, {}); } },
   stue_target_not_for_valves: { args: ['Stue'], setup: () => { logicVars.v4 = { id: 'v4', name: 'HeatingTargetRequest', type: 'string', value: JSON.stringify({ room: 'Stue', target: 24, at: NOW_MS }) }; setState(ST, { baseline: { commandedTargetTemp: 22, lastSeenTargetTemp: 22 } }); } },
+  // Clara's extraHolidays (config 1.11.0, 2026-12-15 to 2027-01-04): holiday in her room only
+  clara_extra_holiday_day: { args: ['Clara'], setup: () => { NOW_MS = new RealDate('2026-12-16T09:00:00Z').getTime(); devices.cmotion.capabilitiesObj.measure_temperature.value = 18.0; setState(CL, {}); } },
+  clara_extra_holiday_evening_empty: { args: ['Clara'], setup: () => { NOW_MS = new RealDate('2026-12-16T20:30:00Z').getTime(); devices.cmotion.capabilitiesObj.measure_temperature.value = 19.0; setState(CL, {}); unused(Z.clara); } },
+  clara_extra_holiday_last_night: { args: ['Clara'], setup: () => { NOW_MS = new RealDate('2027-01-04T04:00:00Z').getTime(); devices.cmotion.capabilitiesObj.measure_temperature.value = 19.0; setState(CL, {}); unused(Z.clara); } },
+  clara_extra_holiday_over: { args: ['Clara'], setup: () => { NOW_MS = new RealDate('2027-01-05T09:00:00Z').getTime(); devices.cmotion.capabilitiesObj.measure_temperature.value = 18.0; setState(CL, {}); } },
+  stue_extra_holiday_not_shared: { args: ['Stue'], setup: () => { NOW_MS = new RealDate('2026-12-16T03:30:00Z').getTime(); setState(ST, {}); } },
   // Soveværelse has no friday schedule: Friday afternoon is its weekday Day
   sv_friday_no_schedule: { args: ['Soveværelse'], setup: () => { NOW_MS = new RealDate('2026-01-23T16:00:00Z').getTime(); setState(SV, { baseline: { commandedTargetTemp: 20, lastSeenTargetTemp: 20 } }); } },
   unknown_room: { args: ['Kitchen'], setup: () => {} },

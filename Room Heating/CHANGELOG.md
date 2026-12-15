@@ -16,6 +16,18 @@ Room Heating was created 2025-12-31 by Henrik Skovgaard, based on Clara Heating 
 
 `room_heating.js`
 
+### 10.33.0 — 2026-12-15 — 📚 Holidays for a single room
+
+- A room may have `extraHolidays`, date ranges in the same form as the shared `schoolHolidays`.
+  On those days that room uses its `holiday` schedule, and the evening before one is `lateEvening`.
+  Other rooms and Adaptive Lighting do not see them.
+- Why: Clara's efterskole has a longer Christmas holiday than the shared list. Extending the list
+  would also move the mornings in Stue and Soveværelse and Oliver's lights on his school days.
+- Verified with test/: the existing scenarios are unchanged; 5 new ones (clara_extra_holiday_*,
+  stue_extra_holiday_not_shared).
+- Files modified: room_heating.js (v10.33.0), room_heating_config.js (v1.11.0), README.md,
+  test/harness.mjs
+
 ### 10.32.0 — 2026-11-24 — ⏳ Staging: all radiators join when the primary alone falls short
 
 - New `heating.staging.escalateAfter` (minutes, default 30). When the primary radiator alone has
@@ -1433,6 +1445,15 @@ All five fixes ensure smart plugs have fresh baseline after any mode transition
 ## Room Heating Config
 
 `room_heating_config.js`
+
+### 1.11.0 — 2026-12-15 — 📚 Clara home for Christmas 15 Dec - 4 Jan
+
+- Clara gets `extraHolidays` 2026-12-15 to 2027-01-04: Night 20, Day 22, Evening 20 as on other
+  holidays, instead of the Efterskole 17. From 5 January the school-day schedule is back by itself.
+- Needs room_heating.js 10.33.0; older versions ignore the field.
+- Validation: the ranges are checked like `schoolHolidays`, and listed in the log.
+- The saved `Config.Version` follows the header again (it was stuck at 1.7.0).
+- Files modified: room_heating_config.js (v1.11.0)
 
 ### 1.10.0 — 2026-11-24 — ⏳ Clara: second radiator after 30 min short of the target
 

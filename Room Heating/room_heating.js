@@ -31,7 +31,7 @@
  * - One run per room at a time (run lock); requests wait, normal runs skip
  *
  * Author: Henrik Skovgaard
- * Version: 10.32.0
+ * Version: 10.33.0
  * Created: 2025-12-31
  * Based on: Clara Heating v6.4.6
  *
@@ -1611,6 +1611,7 @@ async function isTadoAway() {
 // config), not a Danish public holiday (fixed dates from the config plus the
 // Easter-based ones computed here), and not overridden by the SchoolHoliday
 // Logic variable (an ad hoc "no school today" switch for sick days and the like).
+// A room's own extraHolidays (same form as schoolHolidays) count for that room only.
 // No network access: the holiday list is edited once a year in the config.
 
 const SCHOOL_HOLIDAYS = GLOBAL_CONFIG?.schoolHolidays || [];
@@ -1658,7 +1659,7 @@ function noSchoolReason(date) {
     if (isWeekend(date)) return 'Weekend';
 
     const iso = isoDate(date);
-    for (const range of SCHOOL_HOLIDAYS) {
+    for (const range of [...SCHOOL_HOLIDAYS, ...(ROOM.extraHolidays || [])]) {
         if (iso >= range.from && iso <= range.to) return range.name || 'School holiday';
     }
     if (PUBLIC_HOLIDAYS_FIXED.includes(iso.slice(5))) return 'Public holiday';

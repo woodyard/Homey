@@ -11,7 +11,7 @@
  *   3. Heating and status scripts automatically use the saved config
  *
  * Author: Henrik Skovgaard
- * Version: 1.10.0
+ * Version: 1.11.0
  * Created: 2025-12-31
  *
  * Version history: CHANGELOG.md
@@ -24,6 +24,11 @@
 const ROOMS = {
     'Clara': {
         zoneName: 'Claras værelse',
+        // Days Clara is home that the shared schoolHolidays list below does not cover: they use
+        // `holiday` in this room only (inclusive dates; a range that has passed does nothing).
+        extraHolidays: [
+            { from: '2026-12-15', to: '2027-01-04', name: 'Juleferie fra efterskolen' }
+        ],
         heating: {
             type: 'smart_plug',
             hysteresis: 0.5,  // ±0.25°C margin around target
@@ -330,13 +335,24 @@ for (const [roomName, room] of Object.entries(ROOMS)) {
 }
 
 if (!GLOBAL_CONFIG.tadoHomeId) errors.push('GLOBAL_CONFIG.tadoHomeId missing');
-for (const [i, range] of (GLOBAL_CONFIG.schoolHolidays || []).entries()) {
-    const where = `schoolHolidays[${i}] ${range.name || ''}`.trim();
-    if (!DATE_RE.test(range.from || '') || !DATE_RE.test(range.to || '')) {
-        errors.push(`${where}: from/to must be YYYY-MM-DD`);
-    } else if (range.from > range.to) {
-        errors.push(`${where}: from ${range.from} is after to ${range.to}`);
+function checkHolidayRanges(listName, ranges) {
+    if (ranges === undefined) return;
+    if (!Array.isArray(ranges)) {
+        errors.push(`${listName} must be a list`);
+        return;
     }
+    for (const [i, range] of ranges.entries()) {
+        const where = `${listName}[${i}] ${range?.name || ''}`.trim();
+        if (!DATE_RE.test(range?.from || '') || !DATE_RE.test(range?.to || '')) {
+            errors.push(`${where}: from/to must be YYYY-MM-DD`);
+        } else if (range.from > range.to) {
+            errors.push(`${where}: from ${range.from} is after to ${range.to}`);
+        }
+    }
+}
+checkHolidayRanges('schoolHolidays', GLOBAL_CONFIG.schoolHolidays);
+for (const [roomName, room] of Object.entries(ROOMS)) {
+    checkHolidayRanges(`${roomName}: extraHolidays`, room.extraHolidays);
 }
 for (const day of GLOBAL_CONFIG.publicHolidaysFixed || []) {
     if (!MONTH_DAY_RE.test(day)) errors.push(`publicHolidaysFixed: "${day}" is not MM-DD`);
@@ -373,13 +389,16 @@ log(`✅ Saved GLOBAL configuration`);
 
 // Save metadata
 global.set('Config.LastUpdate', new Date().toISOString());
-global.set('Config.Version', '1.7.0');
+global.set('Config.Version', '1.11.0');
 
 log('\n══ CONFIGURED ROOMS ══');
 for (const [roomName, roomConfig] of Object.entries(ROOMS)) {
     log(`📍 ${roomName}:`);
     log(`   Zone: ${roomConfig.zoneName}`);
     log(`   Type: ${roomConfig.heating.type}`);
+    for (const h of roomConfig.extraHolidays || []) {
+        log(`   Extra holiday: ${h.from} → ${h.to}  ${h.name}`);
+    }
     if (roomConfig.heating.staging) {
         log(`   Staging: ${roomConfig.heating.staging.primary} alone near the target, all radiators below target -${roomConfig.heating.staging.band}°C or after ${roomConfig.heating.staging.escalateAfter ?? 30} min alone below the range`);
     }
