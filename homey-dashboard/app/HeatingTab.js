@@ -9,10 +9,10 @@ import {
   Activity, AppWindow, CalendarClock, ChevronDown, CircleCheck, CircleHelp, DoorOpen, Droplets, Flame, Footprints, Hand,
   Hourglass, LoaderCircle, Moon, Pause, Power, RotateCcw, Settings2, Snowflake, Thermometer, TriangleAlert,
 } from 'lucide-react';
-import { copenhagenMinutesNow, fmtMinutes, isWeekendNow } from '../lib/adaptiveLighting';
+import { copenhagenMinutesNow, fmtMinutes } from '../lib/adaptiveLighting';
 import { emptySince } from '../lib/emptyRoom';
 import {
-  HEATING_ROOMS, HEATING_ACTIONS, TARGET_MIN, TARGET_MAX, heatingDaySlots, heatingSlot, heatFlowFor,
+  HEATING_ROOMS, HEATING_ACTIONS, TARGET_MIN, TARGET_MAX, heatingDaySlots, heatingDayType, heatingSlot, heatFlowFor,
 } from '../lib/heating';
 import {
   explainHeating, heatingRoomSensor, liveWindowClosedAt, liveWindowOpen, optimisticMode, SCRIPT_INTERVAL_MIN, SETTLE_ACTIONS,
@@ -306,8 +306,10 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
     });
   };
 
-  const weekend = isWeekendNow();
   const nowMin = copenhagenMinutesNow();
+
+  // Today's schedule: a holiday counts as a weekend day, per room (lib/heating.js)
+  const slotsFor = (room) => heatingDaySlots(room.key, heatingDayType(room.key, status[room.zone], now));
 
   function roomData(room) {
     const zoneDevs = (devices || []).filter((d) => roomNameFromPath(d.zonePath) === room.zone);
@@ -320,8 +322,8 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
     const motionNow = motionDevs.some((d) => !!d.capabilities.alarm_motion);
     const zoneId = zoneDevs[0] ? zoneDevs[0].zoneId : null;
     const empty = emptySince(motionDevs, zoneId && zones ? zones[zoneId] : null);
-    const scheduled = heatingSlot(room.key, weekend, nowMin);
     const sc = status[room.zone] || null; // live status published by room_heating.js
+    const scheduled = heatingSlot(slotsFor(room), nowMin);
 
     let base;
     if (room.thermostatId) {
@@ -572,7 +574,7 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
           return (
             <RoomCard
               key={room.key} room={room} d={d} why={why} now={now} nowMin={nowMin}
-              slots={heatingDaySlots(room.key, weekend)}
+              slots={slotsFor(room)}
               open={!!openRooms[room.key]} onToggle={() => toggleOpen(room.key)}
               systemOff={masterOff} onAdjust={(delta) => adjustTarget(room, d, delta)} actions={actions}
             />

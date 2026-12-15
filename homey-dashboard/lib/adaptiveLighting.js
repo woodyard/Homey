@@ -437,15 +437,9 @@ export function copenhagenMinutesNow() {
   return (h % 24) * 60 + mi;
 }
 
-// is "today" (Copenhagen) a weekend?
-export function isWeekendNow() {
-  const wd = new Date().toLocaleDateString('en-US', { timeZone: 'Europe/Copenhagen', weekday: 'short' });
-  return wd === 'Sat' || wd === 'Sun';
-}
-
 // do the lights run their weekend profiles right now? Mirrors the script's
 // isWeekendSchedule(): before 12:00 today decides, from 12:00 tomorrow, so
-// Friday evening is weekend and Sunday evening weekday. Heating keeps isWeekendNow().
+// Friday evening is weekend and Sunday evening weekday. Heating has its own heatingDayType().
 export function isWeekendScheduleNow() {
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const today = days.indexOf(new Date().toLocaleDateString('en-US', { timeZone: 'Europe/Copenhagen', weekday: 'short' }));

@@ -158,6 +158,11 @@ again a minute later. Two things to know:
 
 ## Version history
 
+- **2.12.1** (2026-12-15) — Varme: the day's schedule knows holidays. Clara is home from efterskole
+  15 December - 4 January, and her card showed the Efterskole plan (17°) while the room ran its holiday
+  plan. Today's plan now follows `scheduleType` in HeatingStatus, and the evening, which depends on
+  tomorrow, follows the holiday dates mirrored from room_heating_config 1.11.0 in lib/heating.js.
+  Edit them there too when the config's dates change.
 - **2.12.0** (2026-12-15) — Strøm shows what the power costs: the price of a kWh with tariffs, tax and
   VAT, hour by hour, and the kr. per meter. The bar chart gave way to rows, newest first: the use to the
   left, the price to the right, red from 3 kr., its darker part being tariffs and tax. Tap a row for
