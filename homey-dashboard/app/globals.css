@@ -78,6 +78,8 @@
   --demand-3: #fb9432;
   --demand-4: #ee6524;
   --demand-5: #d63a1f;
+  --temp-line: var(--text); /* Varme: the temperature in the day's chart; it glows in the dark theme */
+  --temp-glow: 0;
   --toggle-off: #d3ccc1;
   --knob: #ffffff;
 
@@ -152,6 +154,8 @@
     --demand-3: #bd6416;
     --demand-4: #e2661c;
     --demand-5: #ff6038;
+    --temp-line: #fff200;
+    --temp-glow: 1;
     --toggle-off: #45403a;
     --knob: #faf7f2;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -218,6 +222,8 @@
   --demand-3: #bd6416;
   --demand-4: #e2661c;
   --demand-5: #ff6038;
+  --temp-line: #fff200;
+  --temp-glow: 1;
   --toggle-off: #45403a;
   --knob: #faf7f2;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);

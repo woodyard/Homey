@@ -159,6 +159,8 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.16.1** (2026-12-15) — Varme: in the dark theme the temperature in the day's chart is a bright
+  yellow line with a soft glow. The light theme is unchanged.
 - **2.16.0** (2026-12-15) — Varme: the day's chart shows when a window was open, as a blue field over
   the temperature, from the logs of the room's contact sensors. Openings under a minute are left
   out, as the heating script ignores them too.

@@ -276,6 +276,9 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
             <path d={stepPath(nextTarget, x, y)} className={cx(styles.target, styles.targetNext)} />
           </g>
           {curve.length > 1 && <path d={line} className={styles.tempHalo} />}
+          {curve.length > 1 && (
+            <g className={styles.tempGlow}>{[10, 8, 6.5, 5, 3.5, 2.5].map((w) => <path key={w} d={line} strokeWidth={w} />)}</g>
+          )}
           {curve.length > 1 && <path d={line} className={styles.temp} />}
           <line x1={x(nowMin)} x2={x(nowMin)} y1={m.top} y2={bottom} className={styles.now} />
           {end && at == null && <circle cx={x(end[0])} cy={y(end[1])} r={3.5} className={styles.dot} />}
