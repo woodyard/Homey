@@ -121,6 +121,34 @@ export function smoothSeries(series, reach = 30) {
   });
 }
 
+const ACTIVITY_GAP = 10; // minutes: room_heating.js joins periods with a shorter pause
+const STATUS_STALE = 15; // minutes: the script runs every 5
+
+/**
+ * When the room was in use today: { since, until, runs: [{ start, end }] }, known from `since` to
+ * `until`, or null when nothing is known. `activity` is the room's field in HeatingStatus, in
+ * minutes since the epoch; updatedAt: when it was published; active: is the room in use now?
+ */
+export function activeRuns(activity, { date, nowMin, updatedAt, active, now = Date.now() }) {
+  if (!activity || !Array.isArray(activity.spans)) return null;
+  const today = (t) => {
+    const s = localStamp(t * 60000);
+    return s.date < date ? 0 : s.date > date ? nowMin : Math.min(nowMin, s.min);
+  };
+  const fresh = updatedAt != null && now - updatedAt < STATUS_STALE * 60000;
+  const since = today(activity.since);
+  const until = fresh ? nowMin : updatedAt != null ? today(updatedAt / 60000) : since;
+  if (until <= since) return null;
+  const list = activity.spans.map(([from, to]) => ({ start: today(from), end: today(to) })).filter((r) => r.end > 0 && r.end > r.start);
+  // The script's last run is some minutes old: the card knows what has happened since.
+  const last = list[list.length - 1];
+  if (fresh && active) {
+    if (last && nowMin - last.end < ACTIVITY_GAP) last.end = nowMin;
+    else list.push({ start: nowMin - 1, end: nowMin });
+  }
+  return { since, until, runs: list };
+}
+
 // Heat demand in five steps of colour; 0 is no heat.
 export const DEMAND_LEVELS = 5;
 export const demandLevel = (v) => (v > 0 ? Math.min(DEMAND_LEVELS, Math.ceil(v / (100 / DEMAND_LEVELS))) : 0);

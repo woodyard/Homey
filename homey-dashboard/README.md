@@ -159,6 +159,11 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.15.0** (2026-12-15) — Varme: a green strip under the day's chart shows when someone was in the
+  room, and the reading says "I brug" or "Tomt". The periods come from room_heating.js 10.34.0 or
+  later, through `HeatingStatus`: Homey's own motion log only goes back about 50 changes. In an empty
+  room with a lowered target, the dashed line stays at that target until the schedule changes,
+  instead of going back to the plan at once.
 - **2.14.0** (2026-12-15) — Varme: an open card shows the room's day in one chart instead of the strip
   with the schedule. The temperature so far is filled by how much heat the room asked for, from yellow
   to red (blue-grey where it asked for none), and the target is a stepped line that goes on, dashed,

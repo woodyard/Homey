@@ -2,7 +2,8 @@
 
 // Today in one heating room as one chart on its Varme card: the temperature, filled below by how
 // much heat the room asked for (yellow for a little, red for full power), and the target as a
-// stepped line that goes on, dashed, through the rest of the day's schedule.
+// stepped line that goes on, dashed, through the rest of the day's schedule. A green strip along
+// the time axis shows when someone was in the room.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fmtMinutes } from '../lib/adaptiveLighting';
@@ -74,16 +75,18 @@ function stepPath(runs, x, y) {
 /**
  * day: from useHeatingDay (null while loading: the chart then shows the plan alone)
  * live: { temp, target, demand } now; hold / paused: see heatingDay()
+ * presence: when the room was in use, from activeRuns() (null = not known: no strip)
  * plugCount: number of radiators in a plug room (0 = a valve with a heating power in %)
  */
-export default function HeatingDayChart({ label, day, slots, nowMin, live, hold, paused, plugCount = 0 }) {
+export default function HeatingDayChart({ label, day, slots, nowMin, live, hold, paused, presence = null, plugCount = 0 }) {
   const wrapRef = useRef(null);
   const releaseRef = useRef(null);
   const [at, setAt] = useState(null); // the minute being read off
   const clipId = `heat-day-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const W = useWidth(wrapRef);
-  const H = W < 420 ? 148 : 176;
-  const m = { left: 26, right: 2, top: 4, bottom: 20 };
+  const strip = presence ? 7 : 0; // room for the green strip under the plot
+  const H = (W < 420 ? 148 : 176) + strip;
+  const m = { left: 26, right: 2, top: 4, bottom: 20 + strip };
   const bottom = H - m.bottom;
 
   useEffect(() => () => clearTimeout(releaseRef.current), []);
@@ -150,9 +153,14 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
       if (v != null) {
         const mark = <i className={styles.keyLevel} style={{ background: demandColor(demandLevel(v)) }} />;
         out.push(plugCount > 0
-          ? { key: 'demand', mark, value: `${Math.round((v / 100) * plugCount)} af ${plugCount}`, unit: ' radiatorer' }
-          : { key: 'demand', mark, label: 'Varme ', value: `${Math.round(v)}%` });
+          ? { key: 'demand', mark, value: `${Math.round((v / 100) * plugCount)} af ${plugCount}`, name: 'radiatorer ', unit: presence ? '' : ' radiatorer' }
+          // With "I brug" beside it the colour has to say it is heat: one line on a phone.
+          : { key: 'demand', mark, name: 'Varme ', label: presence ? '' : 'Varme ', value: `${Math.round(v)}%` });
       }
+    }
+    if (presence && min >= presence.since && min <= presence.until) {
+      const used = presence.runs.some((r) => min >= r.start - STEP / 2 && min <= r.end + STEP / 2);
+      out.push({ key: 'presence', mark: <i className={cx(styles.keyPresence, !used && styles.keyEmpty)} />, value: used ? 'I brug' : 'Tomt' });
     }
     return out;
   }
@@ -197,8 +205,10 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
             <span><i className={styles.keyTarget} />Mål</span>
             <span>
               <i className={styles.keyDemand}>{keyLevels.map((l) => <i key={l} style={{ background: demandColor(l) }} />)}</i>
-              {plugCount > 0 ? `Radiatorer ${keyLevels.length > 1 ? `1–${plugCount}` : ''}` : 'Varmebehov'}
+              {/* One line on a phone, also with the strip's key */}
+              {presence ? 'Varme' : plugCount > 0 ? 'Radiatorer' : 'Varmebehov'}{keyLevels.length > 1 && plugCount > 0 ? ` 1–${plugCount}` : ''}
             </span>
+            {presence && <span><i className={styles.keyPresence} />I brug</span>}
           </div>
         )}
       </div>
@@ -206,7 +216,7 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
         ref={wrapRef} className={styles.plot} style={{ height: H }}
         role="slider" tabIndex={0} aria-label={`${label}: dagens temperatur, mål og varmebehov`}
         aria-valuemin={0} aria-valuemax={1440} aria-valuenow={shown}
-        aria-valuetext={`${fmtMinutes(shown)}: ${readAt(shown).map((r) => `${r.name || r.label || ''}${r.value}${r.unit || ''}`).join(', ')}`}
+        aria-valuetext={`${fmtMinutes(shown)}: ${readAt(shown).map((r) => `${r.name || r.label || ''}${r.value}`).join(', ')}`}
         onPointerDown={onPointer} onPointerMove={onPointer} onPointerLeave={onLeave} onKeyDown={onKey} onBlur={() => setAt(null)}
       >
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
@@ -229,6 +239,14 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
             </g>
           )}
           <line x1={m.left} x2={W - m.right} y1={bottom} y2={bottom} className={styles.grid} />
+          {presence && (
+            <g>
+              <rect x={x(presence.since)} y={bottom + 4} width={x(presence.until) - x(presence.since)} height={4} rx={2} className={styles.empty} />
+              {presence.runs.map((r) => (
+                <rect key={r.start} x={x(r.start)} y={bottom + 4} width={Math.max(2, x(r.end) - x(r.start))} height={4} rx={Math.min(2, (x(r.end) - x(r.start)) / 2)} className={styles.inUse} />
+              ))}
+            </g>
+          )}
           <g clipPath={`url(#${clipId}-plot)`}>
             <path d={stepPath(pastTarget, x, y)} className={styles.targetHalo} />
             <path d={stepPath(pastTarget, x, y)} className={styles.target} />

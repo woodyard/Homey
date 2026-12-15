@@ -4,15 +4,18 @@
 
 /* Legend, or what the chart says where a finger or the mouse is: the same height, so nothing moves. */
 .top { min-height: 20px; margin-bottom: 6px; font-size: 12px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.legend, .reading { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.legend, .reading { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.reading { gap: 0 8px; }
 .legend > span, .reading > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .reading b { color: var(--text); font-weight: 650; }
 
-.keyTemp { width: 14px; height: 1.5px; border-radius: 1px; background: var(--text); }
-.keyTarget { width: 14px; height: 2px; border-radius: 2px; background: var(--accent); }
+.keyTemp { width: 10px; height: 1.5px; border-radius: 1px; background: var(--text); }
+.keyTarget { width: 10px; height: 2px; border-radius: 2px; background: var(--accent); }
 .keyDemand { display: inline-flex; gap: 1px; border-radius: 3px; overflow: hidden; }
 .keyDemand > i { width: 7px; height: 10px; }
 .keyLevel { width: 10px; height: 10px; border-radius: 3px; }
+.keyPresence { width: 10px; height: 4px; border-radius: 2px; background: var(--good); }
+.keyEmpty { background: var(--chart-grid); }
 
 .plot { position: relative; touch-action: pan-y; cursor: crosshair; border-radius: 8px; outline-offset: 4px; user-select: none; -webkit-user-select: none; }
 .plot svg { display: block; }
@@ -26,6 +29,10 @@
 .target { stroke: var(--accent); stroke-width: 1.75; stroke-linejoin: miter; stroke-linecap: butt; }
 .targetHalo { stroke: var(--surface-2); stroke-width: 4.5; stroke-opacity: 0.7; stroke-linecap: butt; }
 .targetNext { stroke-dasharray: 5 4; }
+
+/* Under the time axis: when the room was in use, on a faint track of the time that is known. */
+.empty { fill: var(--chart-grid); }
+.inUse { fill: var(--good); }
 
 .now { stroke: var(--text); stroke-width: 1; stroke-opacity: 0.35; shape-rendering: crispEdges; }
 .cross { stroke: var(--text); stroke-width: 1; shape-rendering: crispEdges; }
