@@ -6,9 +6,10 @@
 // always open.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity, AppWindow, CalendarClock, ChevronDown, CircleCheck, CircleHelp, DoorOpen, Droplets, Flame, Footprints, Hand,
-  Hourglass, LoaderCircle, Moon, Pause, Power, RotateCcw, Settings2, Snowflake, Thermometer, TriangleAlert,
+  Hourglass, LoaderCircle, Maximize2, Moon, Pause, Power, RotateCcw, Settings2, Snowflake, Thermometer, TriangleAlert, X,
 } from 'lucide-react';
 import { copenhagenMinutesNow, fmtMinutes } from '../lib/adaptiveLighting';
 import { emptySince } from '../lib/emptyRoom';
@@ -16,7 +17,7 @@ import {
   HEATING_ROOMS, HEATING_ACTIONS, TARGET_MIN, TARGET_MAX, heatingDaySlots, heatingDayType, heatingSlot, heatFlowFor,
   isoDate, loweredUntil,
 } from '../lib/heating';
-import { activeRuns, windowRuns } from '../lib/heatingHistory';
+import { activeRuns, dayScale, windowRuns } from '../lib/heatingHistory';
 import {
   contactSensors, explainHeating, heatingRoomSensor, liveWindowClosedAt, liveWindowOpen, liveWindowOpenedAt, optimisticMode, SCRIPT_INTERVAL_MIN, SETTLE_ACTIONS,
   slotName,
@@ -120,10 +121,45 @@ function DayTimeline({ slots, nowMin }) {
   return <div className={styles.timeline}><DayStrip segments={segments} nowMin={nowMin} /></div>;
 }
 
+// The day's chart over the whole screen. A layer of our own and not the browser's full screen, which
+// an iPhone does not offer a page; turning the phone gives it the width.
+function FullScreen({ label, title, onClose, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    if (!dialog.open) dialog.showModal();
+    root.style.overflow = 'hidden'; // the page must not scroll behind it
+    return () => { root.style.overflow = overflow; };
+  }, []);
+  return createPortal(
+    <dialog ref={ref} className={styles.full} aria-label={label} onClose={onClose}>
+      <div className={styles.fullHead}>
+        <div className={styles.fullTitle}>{title}</div>
+        <button type="button" className={cx('hd-icon-btn', styles.fullClose)} onClick={() => ref.current.close()} aria-label="Luk fuld skærm">
+          <X size={20} />
+        </button>
+      </div>
+      {children}
+      <div className={styles.fullHint}>Vend telefonen for en bredere graf</div>
+    </dialog>,
+    document.body,
+  );
+}
+
 // The day's chart: what Homey logged, what is live, and the schedule ahead.
-function RoomDay({ room, d, slots, now, nowMin, visible }) {
+function RoomDay({ room, d, slots, now, nowMin, visible, scale, onRange }) {
   // A plug room's sensor is known once the devices are loaded.
   const ready = !!(room.thermostatId || d.sensorId);
+  const [full, setFull] = useState(false);
+  const expandRef = useRef(null);
+  // Turning the phone lays the page out anew: come back to the room that was looked at.
+  function closeFull() {
+    setFull(false);
+    const { top, bottom } = expandRef.current.getBoundingClientRect();
+    if (top < 80 || bottom > window.innerHeight - 100) expandRef.current.scrollIntoView({ block: 'center' });
+  }
   const { day, failed } = useHeatingDay(room.key, d.sensorId, d.windowIds, visible && ready, now);
   if (failed && !day) return <DayTimeline slots={slots} nowMin={nowMin} />;
   // Boost, Pause and a target set by hand last until modeExpires; the schedule takes over there.
@@ -136,18 +172,31 @@ function RoomDay({ room, d, slots, now, nowMin, visible }) {
   const plugCount = d.kind === 'plug' ? d.plugCount : 0;
   const presence = d.sc && activeRuns(d.sc.activity, { date: isoDate(now), nowMin, updatedAt: d.sc.updatedAt, active: d.zoneActive, now });
   const airing = windowRuns(day && day.window, { date: isoDate(now), nowMin, open: d.liveWindow, since: d.liveWindow ? d.liveOpenedAt : d.liveClosedAt });
+  const chart = {
+    label: room.label, day, slots, nowMin, plugCount, hold, paused: d.mode === 'pause', presence, airing, scale, onRange,
+    live: { temp: d.temp, target: d.setTarget, demand: plugCount > 0 ? (d.plugsOn / plugCount) * 100 : d.power },
+  };
   return (
-    <HeatingDayChart
-      label={room.label} day={day} slots={slots} nowMin={nowMin} plugCount={plugCount}
-      live={{ temp: d.temp, target: d.setTarget, demand: plugCount > 0 ? (d.plugsOn / plugCount) * 100 : d.power }}
-      hold={hold} paused={d.mode === 'pause'} presence={presence} airing={airing}
-    />
+    <>
+      <button ref={expandRef} type="button" className={styles.expand} onClick={() => setFull(true)} aria-label={`Vis grafen for ${room.label} i fuld skærm`} title="Fuld skærm">
+        <Maximize2 size={15} />
+      </button>
+      <HeatingDayChart {...chart} />
+      {full && (
+        <FullScreen
+          label={`${room.label} i dag`} onClose={closeFull}
+          title={<><b>{room.label}</b>{d.temp != null && <span>{d.temp.toFixed(1)}°</span>}{d.setTarget != null && <span>Mål {d.setTarget}°</span>}</>}
+        >
+          <HeatingDayChart {...chart} fill />
+        </FullScreen>
+      )}
+    </>
   );
 }
 
 // One heating room. `d` is roomData(room) (null when the thermostat is missing), `why` the
 // explanation from lib/heatingState.js.
-function RoomCard({ room, d, why, now, nowMin, slots, open, visible, onToggle, systemOff, onAdjust, actions }) {
+function RoomCard({ room, d, why, now, nowMin, slots, open, visible, onToggle, systemOff, onAdjust, actions, scale, onRange }) {
   const bodyId = `heat-${room.key}`;
   if (!d) {
     return (
@@ -266,7 +315,7 @@ function RoomCard({ room, d, why, now, nowMin, slots, open, visible, onToggle, s
                   )}
                 </span>
               </div>
-              <RoomDay room={room} d={d} slots={slots} now={now} nowMin={nowMin} visible={visible} />
+              <RoomDay room={room} d={d} slots={slots} now={now} nowMin={nowMin} visible={visible} scale={scale} onRange={onRange} />
             </div>
           )}
 
@@ -315,6 +364,8 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
   const plugTargetTimers = useRef({}); // room key -> timer of a plug room's target not sent yet
   const [masterBusy, setMasterBusy] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
+  const [ranges, setRanges] = useState({}); // room key -> [lowest, highest] on its chart
+  const scale = dayScale(Object.values(ranges)); // the same for every room
   const now = useNow(1000); // countdowns tick by the second, as on Lys
 
   function loadStatus() {
@@ -624,6 +675,7 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
               slots={slotsFor(room)}
               open={!!openRooms[room.key]} visible={wide || !!openRooms[room.key]} onToggle={() => toggleOpen(room.key)}
               systemOff={masterOff} onAdjust={(delta) => adjustTarget(room, d, delta)} actions={actions}
+              scale={scale} onRange={(lo, hi) => setRanges((prev) => ({ ...prev, [room.key]: [lo, hi] }))}
             />
           );
         })}

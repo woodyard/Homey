@@ -159,6 +159,10 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.18.0** (2026-12-16) — Varme: a room's day chart opens over the whole screen, upright or with the
+  phone on its side, with a line per degree and more hours on the axis. The four rooms' charts share one
+  temperature scale, 14.5 to 24.5°, so they can be compared; it grows for all of them when a room has
+  been outside it.
 - **2.17.0** (2026-12-15) — The dashboard keeps itself up to date: it asks the server for its version
   (`/api/version`) when it is brought back to the screen and every five minutes, and reloads when a
   new one is out (at once when just opened, otherwise after half a minute without a touch). "Opdater

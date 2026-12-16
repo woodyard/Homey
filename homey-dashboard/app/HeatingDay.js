@@ -52,18 +52,22 @@ export function useHeatingDay(roomKey, sensorId, windowIds, visible, now) {
   return { day, failed: state.failed };
 }
 
-function useWidth(ref) {
-  const [width, setWidth] = useState(320);
+function useSize(ref) {
+  const [size, setSize] = useState({ width: 320, height: 240 });
   useEffect(() => {
     const node = ref.current;
     if (!node || typeof ResizeObserver === 'undefined') return undefined;
-    const update = () => { const w = Math.round(node.clientWidth); if (w > 0) setWidth(w); };
+    const update = () => {
+      const width = Math.round(node.clientWidth);
+      const height = Math.round(node.clientHeight);
+      if (width > 0 && height > 0) setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(node);
     return () => observer.disconnect();
   }, [ref]);
-  return width;
+  return size;
 }
 
 // Horizontal pieces of a target line; pieces that touch are joined by an upright one.
@@ -79,16 +83,19 @@ function stepPath(runs, x, y) {
  * live: { temp, target, demand } now; hold / paused: see heatingDay()
  * presence: when the room was in use, from activeRuns() (null = not known: no strip)
  * airing: when a window was open, from windowRuns()
+ * scale: { yMin, yMax }, the same in every room, from dayScale(); onRange(lo, hi): what this room needs
  * plugCount: number of radiators in a plug room (0 = a valve with a heating power in %)
+ * fill: take the height of the parent (full screen) instead of the card's fixed one
  */
-export default function HeatingDayChart({ label, day, slots, nowMin, live, hold, paused, presence = null, airing = [], plugCount = 0 }) {
+export default function HeatingDayChart({ label, day, slots, nowMin, live, hold, paused, presence = null, airing = [], plugCount = 0, scale, onRange, fill = false }) {
   const wrapRef = useRef(null);
   const releaseRef = useRef(null);
   const [at, setAt] = useState(null); // the minute being read off
   const clipId = `heat-day-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const W = useWidth(wrapRef);
+  const size = useSize(wrapRef);
+  const W = size.width;
   const strip = presence ? 7 : 0; // room for the green strip under the plot
-  const H = (W < 420 ? 148 : 176) + strip;
+  const H = fill ? size.height : (W < 420 ? 148 : 176) + strip;
   const m = { left: 26, right: 2, top: 4, bottom: 20 + strip };
   const bottom = H - m.bottom;
 
@@ -102,7 +109,11 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
     [day, slotsKey, nowMin, live.temp, live.target, hold, paused],
   );
   // `curve` is the temperature as drawn, `temp` as measured: what is read off is measured.
-  const { temp, curve, pastTarget, nextTarget, bands, logged, yMin, yMax } = data;
+  const { temp, curve, pastTarget, nextTarget, bands, logged, range: [lo, hi] } = data;
+  const { yMin, yMax } = scale;
+  const onRangeRef = useRef(onRange);
+  onRangeRef.current = onRange;
+  useEffect(() => { onRangeRef.current(lo, hi); }, [lo, hi]);
 
   const x = (min) => Math.round((m.left + (min / 1440) * (W - m.left - m.right)) * 10) / 10;
   const y = (v) => Math.round((m.top + ((yMax - v) / (yMax - yMin)) * (bottom - m.top)) * 10) / 10;
@@ -115,7 +126,8 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
   const above = curve.length > 1 ? `${line} L ${x(end[0])} ${m.top} L ${x(curve[0][0])} ${m.top} Z` : null;
 
   const span = yMax - yMin;
-  const tickStep = span <= 4.5 ? 1 : span <= 10 ? 2 : 5;
+  const tickStep = (bottom - m.top) / span >= 24 ? 1 : span <= 14 ? 2 : 5;
+  const hourStep = fill && W >= 600 ? 2 : fill && W >= 340 ? 3 : 6;
   const ticks = [];
   for (let v = Math.ceil(yMin / tickStep) * tickStep; v < yMax; v += tickStep) {
     if (y(v) > m.top + 6 && y(v) < bottom - 8) ticks.push(v);
@@ -203,7 +215,7 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
     : Array.from({ length: DEMAND_LEVELS }, (_, i) => i + 1);
 
   return (
-    <div className={styles.day}>
+    <div className={cx(styles.day, fill && styles.fill)}>
       {/* The key draws the line anew: Chrome can keep the old gaps when only the class changes */}
       <div key={tight ? 'tight' : 'wide'} className={cx(styles.top, tight && styles.tight)}>
         {reading ? (
@@ -226,7 +238,7 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
         )}
       </div>
       <div
-        ref={wrapRef} className={styles.plot} style={{ height: H }}
+        ref={wrapRef} className={styles.plot} style={fill ? undefined : { height: H }}
         role="slider" tabIndex={0} aria-label={`${label}: dagens temperatur, mål og varmebehov`}
         aria-valuemin={0} aria-valuemax={1440} aria-valuenow={shown}
         aria-valuetext={`${fmtMinutes(shown)}: ${readAt(shown).map((r) => r.say || `${r.name || r.label || ''}${r.value}`).join(', ')}`}
@@ -294,7 +306,7 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
               {atTemp != null && <circle cx={x(at)} cy={y(atTemp)} r={3.5} className={styles.dot} />}
             </g>
           )}
-          {[0, 6, 12, 18, 24].map((h) => (
+          {Array.from({ length: 24 / hourStep + 1 }, (_, i) => i * hourStep).map((h) => (
             <text key={h} x={x(h * 60)} y={H - 5} textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'} className={styles.axis}>
               {String(h).padStart(2, '0')}
             </text>

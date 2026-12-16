@@ -230,13 +230,21 @@ export function heatingDay({ history, slots, nowMin, live, hold = null, paused =
   const steps = past(history && history.demand);
   const bands = runs(steps.map(([m, v]) => [m, demandLevel(v)]), nowMin);
 
-  // The scale follows the temperatures and the plan. A target far below them (a pause sets 5°)
-  // runs out of the chart instead of flattening it.
+  // What the scale has to hold. A target far below the rest (a pause sets 5°) runs out of the
+  // chart instead of flattening it.
   const base = [...temp.map(([, v]) => v), ...slots.map((s) => s.target)];
-  const floor = Math.min(...base) - 1;
-  const all = [...base, ...[...pastTarget, ...nextTarget].map((r) => r.value).filter((v) => v >= floor)];
-  const lo = Math.min(...all);
-  const hi = Math.max(...all);
-  const span = Math.max(2.5, hi - lo);
-  return { temp, curve: smoothSeries(temp), pastTarget, nextTarget, bands, logged, yMin: lo - span * 0.35, yMax: hi + span * 0.24 };
+  const range = [Math.min(...base), Math.max(...base, ...[...pastTarget, ...nextTarget].map((r) => r.value))];
+  return { temp, curve: smoothSeries(temp), pastTarget, nextTarget, bands, logged, range };
+}
+
+/**
+ * The one scale of all the rooms' charts, so that they can be compared: 14.5 to 24.5°, which holds
+ * every plan (15 to 22.5°) and an ordinary day, or more when a room has been outside it.
+ * ranges: [lowest, highest] per room, from heatingDay()
+ */
+export function dayScale(ranges) {
+  return {
+    yMin: Math.min(14.5, ...ranges.map(([lo]) => Math.floor(lo) - 0.5)),
+    yMax: Math.max(24.5, ...ranges.map(([, hi]) => Math.ceil(hi) + 0.5)),
+  };
 }
