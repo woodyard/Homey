@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, persistSession } from '../../../../lib/sessionCookie';
-import { homeyFetch } from '../../../../lib/homey';
+import { homeyErrorStatus, homeyFetch } from '../../../../lib/homey';
 
 // Diagnostic: raw zone info so we can see what to order rooms by.
 export async function GET() {
@@ -17,6 +17,6 @@ export async function GET() {
     persistSession(res, session);
     return res;
   } catch (e) {
-    return NextResponse.json({ error: String(e.message || e) }, { status: 401 });
+    return NextResponse.json({ error: String(e.message || e) }, { status: homeyErrorStatus(e) });
   }
 }

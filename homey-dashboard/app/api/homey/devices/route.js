@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, persistSession } from '../../../../lib/sessionCookie';
-import { homeyFetch } from '../../../../lib/homey';
+import { homeyErrorStatus, homeyFetch } from '../../../../lib/homey';
 import { buildZonePaths, buildZoneOrders } from '../../../../lib/zones';
 import { capChoices, capLabels } from '../../../../lib/capLabels';
 
@@ -60,7 +60,7 @@ export async function GET() {
     persistSession(res, session);
     return res;
   } catch (e) {
-    const res = NextResponse.json({ error: String(e.message || e) }, { status: 401 });
+    const res = NextResponse.json({ error: String(e.message || e) }, { status: homeyErrorStatus(e) });
     return res;
   }
 }

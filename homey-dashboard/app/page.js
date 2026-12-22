@@ -34,6 +34,7 @@ const REFRESH_SECONDS = 20;
 // When the live stream is connected, the fast poll is redundant — fall back to a
 // slow background re-sync (keeps the flows list fresh and recovers a stalled stream).
 const LIVE_REFRESH_SECONDS = 120;
+const HOMEY_DOWN = 'Homey svarer ikke lige nu. Prøver igen om lidt.';
 
 // Live server-push updates (SSE) are only enabled on the local/NAS build, which sets
 // NEXT_PUBLIC_LIVE=1. On Vercel (serverless) it stays off and the app polls as before.
@@ -64,6 +65,7 @@ export default function Page() {
   const [authState, setAuthState] = useState('checking'); // checking | signedOut | signedIn
   const [homeyName, setHomeyName] = useState('');
   const [devices, setDevices] = useState([]);
+  const [devicesLoaded, setDevicesLoaded] = useState(false); // false: an empty list means "not read yet"
   const [zones, setZones] = useState({});
   const [flows, setFlows] = useState([]);
   const [activity, setActivity] = useState([]);
@@ -83,6 +85,7 @@ export default function Page() {
   const refreshingRef = useRef(false);
   const refreshRef = useRef(() => {});
   const liveRef = useRef(false);
+  const readOkRef = useRef(false); // the last read of Homey worked
   const updateApp = useAppUpdate();
 
   useEffect(() => {
@@ -128,9 +131,11 @@ export default function Page() {
 
   useEffect(() => {
     let cancelled = false;
+    let retry;
     async function checkAuth() {
       try {
         const r = await fetch('/api/auth/status');
+        if (!r.ok) throw new Error(`status ${r.status}`);
         const data = await r.json();
         if (cancelled) return;
         if (data.authenticated) {
@@ -140,25 +145,45 @@ export default function Page() {
           setAuthState('signedOut');
         }
       } catch {
-        if (!cancelled) setAuthState('signedOut');
+        // No answer says nothing about the login: ask again
+        if (!cancelled) retry = setTimeout(checkAuth, 5000);
       }
     }
     checkAuth();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearTimeout(retry); };
   }, []);
 
-  async function loadDevices(keepError = false) {
+  // Signed out while the page is open: look now and then whether Homey lets us in after all,
+  // so a login refused by mistake does not need a reload.
+  useEffect(() => {
+    if (authState !== 'signedOut') return undefined;
+    const iv = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const r = await fetch('/api/homey/devices');
+        if (r.ok) setAuthState('signedIn');
+      } catch { /* still no answer */ }
+    }, 60000);
+    return () => clearInterval(iv);
+  }, [authState]);
+
+  // loadDevices and loadFlows answer whether the read worked; what is on screen stays when it did not.
+  async function loadDevices() {
     try {
       const r = await fetch('/api/homey/devices');
-      if (r.status === 401) { setAuthState('signedOut'); return; }
+      if (r.status === 401) { setAuthState('signedOut'); return false; }
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'Kunne ikke hente enheder');
       diffAndLog(data.devices);
       setDevices(data.devices);
+      setDevicesLoaded(true);
       if (data.zones) setZones(data.zones);
-      if (!keepError) setError('');
+      setError('');
+      return true;
     } catch (e) {
-      setError(String(e.message || e));
+      console.warn('devices:', e);
+      setError(HOMEY_DOWN);
+      return false;
     }
   }
 
@@ -194,12 +219,15 @@ export default function Page() {
   async function loadFlows() {
     try {
       const r = await fetch('/api/homey/flows');
-      if (r.status === 401) { setAuthState('signedOut'); return; }
+      if (r.status === 401) { setAuthState('signedOut'); return false; }
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'Kunne ikke hente flows');
       setFlows(data.flows);
+      return true;
     } catch (e) {
-      setError(String(e.message || e));
+      console.warn('flows:', e);
+      setError(HOMEY_DOWN);
+      return false;
     }
   }
 
@@ -230,12 +258,15 @@ export default function Page() {
     if (refreshingRef.current) return;
     refreshingRef.current = true;
     setRefreshing(true);
+    let ok = false;
     try {
-      await Promise.all([loadDevices(), loadFlows(), loadNotifications()]);
+      const [devicesOk, flowsOk] = await Promise.all([loadDevices(), loadFlows(), loadNotifications()]);
+      ok = devicesOk && flowsOk;
     } finally {
       refreshingRef.current = false;
+      readOkRef.current = ok;
       setRefreshing(false);
-      const total = liveRef.current ? LIVE_REFRESH_SECONDS : REFRESH_SECONDS;
+      const total = liveRef.current && ok ? LIVE_REFRESH_SECONDS : REFRESH_SECONDS; // a failed read is soon tried again
       nextRefreshAt.current = Date.now() + total * 1000;
       setCountdown(total);
     }
@@ -295,6 +326,7 @@ export default function Page() {
         diffAndLog(changed);
       }
       setDevices((prev) => mergeDevices(prev, changed));
+      setDevicesLoaded(true); // the first burst holds every device
     };
     const onNotifications = (ev) => {
       let items;
@@ -330,7 +362,7 @@ export default function Page() {
   useEffect(() => {
     liveRef.current = live;
     if (authState !== 'signedIn') return;
-    const total = live ? LIVE_REFRESH_SECONDS : REFRESH_SECONDS;
+    const total = live && readOkRef.current ? LIVE_REFRESH_SECONDS : REFRESH_SECONDS;
     nextRefreshAt.current = Date.now() + total * 1000;
     setCountdown(total);
   }, [live, authState]);
@@ -382,11 +414,11 @@ export default function Page() {
         {homeyTab && signedIn && (
           <>
             {errBox}
-            {tab === 'heating' && <HeatingTab devices={devices} zones={zones} flows={flows} onControl={controlDevice} onReload={reload} />}
+            {tab === 'heating' && <HeatingTab devices={devices} loaded={devicesLoaded} zones={zones} flows={flows} onControl={controlDevice} onReload={reload} />}
             {tab === 'lighting' && <LightingTab devices={devices} zones={zones} flows={flows} alStatus={alStatus} alVars={alVars} onControl={controlDevice} onReload={reload} />}
             {tab === 'temperatures' && <TemperatureTab />}
             {tab === 'energy' && <EnergyTab />}
-            {tab === 'other' && <OtherTab devices={devices} flows={flows} onControl={controlDevice} onReload={reload} />}
+            {tab === 'other' && <OtherTab devices={devices} loaded={devicesLoaded} flows={flows} onControl={controlDevice} onReload={reload} />}
             {tab === 'activity' && <ActivityTab feed={feed} />}
           </>
         )}

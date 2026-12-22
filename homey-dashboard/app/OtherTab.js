@@ -578,7 +578,7 @@ function Ps5Card({ device, onReload, open, onToggle }) {
 
 const fmtMinutesOfDay = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-export default function OtherTab({ devices, flows, onControl, onReload }) {
+export default function OtherTab({ devices, loaded, flows, onControl, onReload }) {
   // Which cards are open on a phone (wide screens show them all open), kept per device.
   const [openCards, setOpenCards] = useState({});
   useEffect(() => {
@@ -595,6 +595,13 @@ export default function OtherTab({ devices, flows, onControl, onReload }) {
   const washers = (devices || []).filter((d) => d.class === 'washer');
   const vacuums = (devices || []).filter((d) => d.class === 'vacuumcleaner');
   const ps5 = (devices || []).filter((d) => d.id === PS5.deviceId);
+  if (!loaded) {
+    return (
+      <div className={styles.wrap} role="status" aria-label="Henter enheder">
+        {[0, 1, 2].map((i) => <div key={i} className="hd-skeleton" style={{ height: 88 }} />)}
+      </div>
+    );
+  }
   if (!washers.length && !vacuums.length && !ps5.length) return <Empty icon={WashingMachine}>Ingen enheder fundet.</Empty>;
   return (
     <div className={styles.wrap}>

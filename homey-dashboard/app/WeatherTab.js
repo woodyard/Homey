@@ -9,7 +9,7 @@ import {
   ArrowUp, Check, Droplets, LoaderCircle, LocateFixed, MapPin, Search, Sunrise, TriangleAlert,
   Umbrella, Wind, X,
 } from 'lucide-react';
-import { cx, clamp, ErrorBox, SPIN } from './ui';
+import { cx, clamp, SPIN } from './ui';
 import styles from './WeatherTab.module.css';
 
 const WMO = {
@@ -167,7 +167,8 @@ function PopCell({ pop }) {
 
 export default function WeatherTab() {
   const [data, setData] = useState(null);
-  const [err, setErr] = useState('');
+  const [failed, setFailed] = useState(null); // time of the last read that failed, null once one works
+  const [retrying, setRetrying] = useState(false);
   const [locating, setLocating] = useState(false);
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
@@ -186,8 +187,18 @@ export default function WeatherTab() {
       if (seq !== loadSeq.current) return;
       if (!r.ok) throw new Error(j.error || 'Kunne ikke hente vejret');
       loadedAt.current = Date.now();
-      setData(j); setErr('');
-    } catch (e) { if (seq === loadSeq.current) setErr(String(e.message || e)); }
+      setData(j); setFailed(null);
+    } catch (e) {
+      if (seq !== loadSeq.current) return;
+      console.warn('weather:', e);
+      setFailed(Date.now()); // the weather already on screen stays
+    }
+  }
+
+  async function retry() {
+    setRetrying(true);
+    await load(coordsRef.current);
+    setRetrying(false);
   }
 
   // The last position fix is kept, so the tab can show something at once while a new fix is found.
@@ -258,7 +269,24 @@ export default function WeatherTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (err) return <ErrorBox style={{ marginTop: 0 }}>{err}</ErrorBox>;
+  // A failed read is tried again after a minute (every new failure starts the minute over).
+  useEffect(() => {
+    if (!failed) return undefined;
+    const t = setTimeout(() => load(coordsRef.current), 60000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failed]);
+
+  const failedBox = failed && (
+    <div className={cx('hd-error', styles.failed)} role="alert">
+      <TriangleAlert size={16} style={{ flexShrink: 0 }} />
+      <span>{data ? `Vejret kunne ikke opdateres. Viser vejret fra kl. ${timeOnly(data.current.time)}.` : 'Vejret kunne ikke hentes.'}</span>
+      <button type="button" className="hd-btn hd-btn-sm" onClick={retry} disabled={retrying}>
+        {retrying && <LoaderCircle size={14} style={SPIN} />} Prøv igen
+      </button>
+    </div>
+  );
+  if (!data && failed) return failedBox;
   if (!data) {
     return (
       <div>
@@ -349,6 +377,8 @@ export default function WeatherTab() {
           )}
         </div>
       </div>
+
+      {failedBox}
 
       <section className={cx(styles.hero, heroKind === 'snow' && styles.heroSnow)} style={{ background: HERO_BG[heroKind] }}>
         <div className={styles.heroTop}>

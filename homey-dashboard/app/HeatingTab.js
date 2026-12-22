@@ -194,15 +194,17 @@ function RoomDay({ room, d, slots, now, nowMin, visible, scale, onRange }) {
   );
 }
 
-// One heating room. `d` is roomData(room) (null when the thermostat is missing), `why` the
-// explanation from lib/heatingState.js.
-function RoomCard({ room, d, why, now, nowMin, slots, open, visible, onToggle, systemOff, onAdjust, actions, scale, onRange }) {
+// One heating room. `d` is roomData(room) (null when the thermostat is missing, or while the
+// devices are still being read: `loaded` false), `why` the explanation from lib/heatingState.js.
+function RoomCard({ room, d, loaded, why, now, nowMin, slots, open, visible, onToggle, systemOff, onAdjust, actions, scale, onRange }) {
   const bodyId = `heat-${room.key}`;
   if (!d) {
     return (
       <article className={styles.card}>
         <div className={styles.head}><h3 className={styles.name}>{room.label}</h3></div>
-        <div className={styles.missing}>Termostaten blev ikke fundet.</div>
+        {loaded
+          ? <div className={styles.missing}>Termostaten blev ikke fundet.</div>
+          : <div className={cx('hd-skeleton', styles.loading)} role="status" aria-label={`Henter ${room.label}`} />}
       </article>
     );
   }
@@ -352,7 +354,7 @@ function RoomCard({ room, d, why, now, nowMin, slots, open, visible, onToggle, s
   );
 }
 
-export default function HeatingTab({ devices, zones, flows, onControl, onReload }) {
+export default function HeatingTab({ devices, loaded, zones, flows, onControl, onReload }) {
   const [mapping, setMapping] = useState({});
   const [busy, setBusy] = useState(() => new Set());
   const [err, setErr] = useState('');
@@ -612,7 +614,7 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
   const flowMissing = (flows || []).length > 0
     && HEATING_ROOMS.some((room) => HEATING_ACTIONS.some((a) => !flowFor(room, a)));
 
-  const rooms = HEATING_ROOMS.map((room) => ({ room, d: roomData(room) }));
+  const rooms = HEATING_ROOMS.map((room) => ({ room, d: loaded ? roomData(room) : null }));
   const found = rooms.filter(({ d }) => d);
   const heatingCount = masterOff ? 0 : found.filter(({ d }) => (d.kind === 'tado' ? d.power > 0 : d.plugOn)).length;
   const outside = (devices || [])
@@ -624,7 +626,7 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
   if (masterOff) {
     title = 'Varmen er slukket';
     sub = outside != null ? `${outside.toFixed(1)}° ude` : '';
-  } else if (heatingEnabled != null) {
+  } else if (loaded && heatingEnabled != null) {
     title = heatingCount > 0 ? `${heatingCount} af ${found.length} rum varmer` : 'Ingen rum varmer';
     sub = outside != null ? `${outside.toFixed(1)}° ude` : 'Rummene følger tidsplanen';
   }
@@ -671,7 +673,7 @@ export default function HeatingTab({ devices, zones, flows, onControl, onReload 
           });
           return (
             <RoomCard
-              key={room.key} room={room} d={d} why={why} now={now} nowMin={nowMin}
+              key={room.key} room={room} d={d} loaded={loaded} why={why} now={now} nowMin={nowMin}
               slots={slotsFor(room)}
               open={!!openRooms[room.key]} visible={wide || !!openRooms[room.key]} onToggle={() => toggleOpen(room.key)}
               systemOff={masterOff} onAdjust={(delta) => adjustTarget(room, d, delta)} actions={actions}

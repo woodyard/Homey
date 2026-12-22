@@ -70,6 +70,7 @@
 .card[data-open] .chev { transform: rotate(180deg); }
 
 .missing { padding: 6px 16px 16px; font-size: 13.5px; color: var(--muted); }
+.loading { height: 40px; margin: 6px 16px 16px; border-radius: 12px; }
 
 .main {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

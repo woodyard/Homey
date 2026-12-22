@@ -12,6 +12,17 @@ const ATHOM_API = 'https://api.athom.com';
 
 class HomeyAuthError extends Error {}
 
+// Athom refused the login itself (tokens expired or withdrawn), so only a new login helps.
+// Anything else (Homey offline, a timeout, too many requests) passes by itself.
+function authError(message, status, refused) {
+  const err = new HomeyAuthError(message);
+  err.signedOut = refused.includes(status);
+  return err;
+}
+
+/** HTTP status for a failed Homey read: 401 makes the page ask for a new login, 502 does not. */
+export const homeyErrorStatus = (e) => (e && e.signedOut ? 401 : 502);
+
 function basicAuthHeader() {
   const id = process.env.ATHOM_CLIENT_ID;
   const secret = process.env.ATHOM_CLIENT_SECRET;
@@ -53,7 +64,7 @@ async function refreshAthomToken(session) {
     }),
   });
   if (!res.ok) {
-    throw new HomeyAuthError(`athom refresh failed: ${res.status} ${await res.text()}`);
+    throw authError(`athom refresh failed: ${res.status} ${await res.text()}`, res.status, [400, 401]);
   }
   const data = await res.json();
   session.athomAccessToken = data.access_token;
@@ -84,7 +95,7 @@ async function loginToHomey(session) {
     headers: { Authorization: `Bearer ${session.athomAccessToken}` },
   });
   if (!delegRes.ok) {
-    throw new HomeyAuthError(`delegation token failed: ${delegRes.status} ${await delegRes.text()}`);
+    throw authError(`delegation token failed: ${delegRes.status} ${await delegRes.text()}`, delegRes.status, [401]);
   }
   const delegationToken = await delegRes.json();
 

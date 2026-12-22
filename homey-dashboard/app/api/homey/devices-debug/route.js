@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, persistSession } from '../../../../lib/sessionCookie';
-import { homeyFetch } from '../../../../lib/homey';
+import { homeyErrorStatus, homeyFetch } from '../../../../lib/homey';
 
 // Diagnostic: for each light, dump the fields that might indicate grouping so we can
 // tell group devices from their member bulbs and hide the members on the tiles.
@@ -37,6 +37,6 @@ export async function GET() {
     persistSession(res, session);
     return res;
   } catch (e) {
-    return NextResponse.json({ error: String(e.message || e) }, { status: 401 });
+    return NextResponse.json({ error: String(e.message || e) }, { status: homeyErrorStatus(e) });
   }
 }

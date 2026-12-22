@@ -159,6 +159,10 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.18.1** (2026-12-22) — A short Homey failure no longer looks like a logout: the server answers 502 for it
+  (401 only when Athom refuses the login), what is on screen stays, and the read is tried again after 20
+  seconds. Vejr keeps the last weather when a refresh fails, with "Prøv igen". Varme and Andet no longer say
+  "ikke fundet" while the devices are still being read.
 - **2.18.0** (2026-12-16) — Varme: a room's day chart opens over the whole screen, upright or with the
   phone on its side, with a line per degree and more hours on the axis. The four rooms' charts share one
   temperature scale, 14.5 to 24.5°, so they can be compared; it grows for all of them when a room has

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readSession, persistSession } from '../../../../lib/sessionCookie';
-import { homeyFetch } from '../../../../lib/homey';
+import { homeyErrorStatus, homeyFetch } from '../../../../lib/homey';
 
 // Homey Timeline notifications — merged into the Live activity feed.
 export async function GET() {
@@ -25,6 +25,6 @@ export async function GET() {
     persistSession(res, session);
     return res;
   } catch (e) {
-    return NextResponse.json({ error: String(e.message || e) }, { status: 401 });
+    return NextResponse.json({ error: String(e.message || e) }, { status: homeyErrorStatus(e) });
   }
 }

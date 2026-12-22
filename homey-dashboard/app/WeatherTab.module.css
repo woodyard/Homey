@@ -94,6 +94,11 @@
   .statGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
 
+/* A failed refresh, above the weather that is still shown */
+.failed { align-items: center; margin: 0 0 12px; }
+.failed span { flex: 1; min-width: 0; }
+.failed button { flex-shrink: 0; }
+
 .updated { font-size: 12.5px; color: var(--faint); margin: 10px 4px 0; }
 
 .hourlyCard { padding: 16px 0 10px; overflow: hidden; }
