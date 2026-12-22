@@ -73,14 +73,14 @@ export default function AppChrome({
           </div>
 
           <nav className={styles.tabs} aria-label="Sektioner">
-            {all.map(({ key, label, Icon }) => (
+            {all.map(({ key, label, short, Icon }) => (
               <button
-                key={key} type="button" onClick={() => choose(key)}
+                key={key} type="button" onClick={() => choose(key)} aria-label={label}
                 className={cx(styles.tab, tab === key && styles.tabActive, !primary.includes(key) && styles.tabMore)}
                 aria-current={tab === key ? 'page' : undefined}
               >
                 <Icon size={16} strokeWidth={2} />
-                {label}
+                {short}
               </button>
             ))}
           </nav>

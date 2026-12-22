@@ -1,0 +1,34 @@
+/* BMW tab. Mobile first. The cards, facts and notes are Andet's (OtherTab.module.css). */
+
+.page { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.page + .page { margin-top: 24px; }
+.notes { display: grid; gap: 8px; }
+
+.head { display: flex; align-items: center; gap: 14px; }
+.logo { flex-shrink: 0; display: block; }
+.model { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.range { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+/* An odd one out takes the whole line */
+.facts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* The tyres stand as on the car, seen from above. */
+.unit { font-size: 13.5px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.tyre {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px;
+  padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-2); min-width: 0;
+}
+.tyre span { font-size: 13.5px; color: var(--text-2); }
+.tyre b { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.tyre small { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tyre[data-low] { background: var(--warn-soft); }
+.tyre[data-low] b { color: var(--warn); }
+
+.heard { margin: 0; padding: 0 4px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Wide screens: the battery on the left, the other two beside it. */
+@media (min-width: 900px) {
+  .page { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .notes, .heard { grid-column: 1 / -1; }
+  .page > article:first-of-type { grid-row: span 2; }
+}

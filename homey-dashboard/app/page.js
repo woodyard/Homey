@@ -15,6 +15,8 @@ import TemperatureTab from './TemperatureTab';
 import EnergyTab from './EnergyTab';
 import ActivityTab from './ActivityTab';
 import OtherTab from './OtherTab';
+import CarTab from './CarTab';
+import { BmwIcon } from './BmwLogo';
 import { APP_VERSION } from '../lib/version';
 import { useAppUpdate } from './useAppUpdate';
 import { cx, ErrorBox, roomNameFromPath, SPIN } from './ui';
@@ -42,17 +44,18 @@ const LIVE_ENABLED = process.env.NEXT_PUBLIC_LIVE === '1';
 
 const TZ = 'Europe/Copenhagen';
 
-// [key, label, Icon, short label for the bottom bar]
+// [key, label, Icon, short label for the bars]
 const TABS = [
   ['heating', 'Varme', Flame],
   ['lighting', 'Lys', Lightbulb],
   ['weather', 'Vejr', CloudSun],
   ['energy', 'Strøm', Zap],
+  ['car', 'BMW', BmwIcon],
   ['other', 'Andet', LayoutGrid],
   ['temperatures', 'Temperaturer', Thermometer, 'Temp.'],
   ['activity', 'Aktivitet', Activity],
 ];
-const NAV_TABS = ['heating', 'lighting', 'weather', 'energy', 'other']; // in the bar; the rest live in the menu, except on wide screens
+const NAV_TABS = ['heating', 'lighting', 'weather', 'energy', 'car', 'other']; // in the bar; the rest live in the menu, except on wide screens
 const TAB_KEYS = TABS.map((t) => t[0]);
 
 function mergeDevices(prev, changed) {
@@ -420,6 +423,7 @@ export default function Page() {
             {tab === 'temperatures' && <TemperatureTab />}
             {tab === 'energy' && <EnergyTab />}
             {tab === 'other' && <OtherTab devices={devices} loaded={devicesLoaded} flows={flows} onControl={controlDevice} onReload={reload} />}
+            {tab === 'car' && <CarTab devices={devices} loaded={devicesLoaded} />}
             {tab === 'activity' && <ActivityTab feed={feed} />}
           </>
         )}

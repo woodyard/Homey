@@ -8,20 +8,19 @@
 //    or the ones picked, through the "Vacuum - Rooms" flow).
 //  • Oliver's PS5 plug: when the "O - PS5" flow switches it off next, counting down, and buttons
 //    that keep it on past bedtime (lib/ps5.js).
-//  • The car: battery, range, charging, and whether it is closed and locked.
-// The washing machine is read-only: it is started at the machine. So is the car: BMW only lets
-// others read.
+// The washing machine is read-only: it is started at the machine.
 // On a phone each card is folded, as on Varme and Lys: its name, status, anything that needs
 // attention and one line with the time left. Tapping the head opens the rest.
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Activity, AppWindow, BatteryMedium, Bot, CalendarDays, Car, ChevronDown, CircleCheck, Clock, DoorClosed, Droplets, Fan, Gamepad2, Gauge,
-  House, Info, LoaderCircle, Lock, LockOpen, Moon, Pause, Play, PlugZap, RotateCw, Sparkles, Timer, TriangleAlert, Undo2, WashingMachine, Zap,
+  Activity, Bot, CalendarDays, ChevronDown, CircleCheck, Clock, Droplets, Gamepad2, House, Info, LoaderCircle,
+  Moon, Pause, Play, RotateCw, Sparkles, Timer, TriangleAlert, Undo2, WashingMachine, Zap,
 } from 'lucide-react';
 import { dec } from '../lib/format';
 import { bedtimeMinutes, extensionEnd, normallyOn, ps5Plan, PS5 } from '../lib/ps5';
 import { clamp, cx, Empty, ProgressBar, roomNameFromPath, SPIN } from './ui';
+import { clockFmt, Fact, num, ProgressRing } from './deviceParts';
 import styles from './OtherTab.module.css';
 
 const TZ = 'Europe/Copenhagen';
@@ -51,7 +50,6 @@ const translate = (map, text) => {
   return map[s.toLowerCase()] || s;
 };
 
-const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 // Minutes as "48 min" or "1 t 48 min".
 function fmtMin(mins) {
@@ -60,7 +58,6 @@ function fmtMin(mins) {
   return m % 60 ? `${Math.floor(m / 60)} t ${m % 60} min` : `${Math.floor(m / 60)} t`;
 }
 
-const clockFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // What the washer is doing, from its capabilities.
 function washerState(c) {
@@ -81,37 +78,6 @@ function washerState(c) {
     statusText: translate(STATUS_DA, c.display_status) || (c.onoff === false ? 'Slukket' : '—'),
     progress: total ? clamp(elapsed / total, 0, 1) : null,
   };
-}
-
-// Ring that fills with progress (0-1), with the number that matters in the middle.
-function ProgressRing({ progress, children }) {
-  const size = 132;
-  const sw = 10;
-  const r = (size - sw) / 2;
-  const circ = 2 * Math.PI * r;
-  return (
-    <div className={styles.ring}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={sw} style={{ stroke: 'var(--surface-3)' }} />
-        {progress != null && progress > 0 && (
-          <circle
-            className={styles.ringArc} cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={sw} strokeLinecap="round"
-            strokeDasharray={circ} strokeDashoffset={circ * (1 - progress)}
-          />
-        )}
-      </svg>
-      <div className={styles.ringCenter}>{children}</div>
-    </div>
-  );
-}
-
-function Fact({ icon: Icon, label, value }) {
-  return (
-    <div className={styles.fact}>
-      <dt><Icon size={14} strokeWidth={2.2} />{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
 }
 
 // The card's head is the fold button: icon, name, room, status and the chevron.
@@ -581,92 +547,6 @@ function Ps5Card({ device, onReload, open, onToggle }) {
 
 // ------------------------------------------------------------------- car ----
 
-// From the Homey app "BMW / Mini Connected". ev_charging_state is Homey's own set of values.
-const CAR_CHARGING = {
-  plugged_in_charging: 'Lader', plugged_in_discharging: 'Aflader', plugged_in_paused: 'Ladepause',
-  plugged_in: 'I stik', plugged_out: 'Ikke i stik',
-};
-const CAR_OPENING = { OPEN: 'Åbne', INTERMEDIATE: 'På klem', CLOSED: 'Lukkede' };
-const CAR_CLIMATE = { HEATING: 'Varmer', COOLING: 'Køler', VENTILATION: 'Ventilerer' };
-const CAR_LOW_BATTERY = 20;
-
-function CarCard({ device, open, onToggle }) {
-  const c = device.capabilities || {};
-  const unavailable = device.available === false;
-  const battery = num(c.measure_battery);
-  const range = num(c.range_capability);
-  const mileage = num(c.mileage_capability);
-  const charging = c.ev_charging_state === 'plugged_in_charging';
-  const plug = CAR_CHARGING[c.ev_charging_state];
-  const doors = CAR_OPENING[c.door_state_capability];
-  const windows = CAR_OPENING[c.window_state_capability];
-  const climate = CAR_CLIMATE[c.climate_status_capability];
-  // The app's "alarm" is no alarm: it means the car is not locked. (It also says so before BMW
-  // has sent any lock status, which needs CarData Streaming set up on BMW's site.)
-  const locked = typeof c.alarm_generic === 'boolean' ? !c.alarm_generic : null;
-  const openings = [
-    c.door_state_capability === 'OPEN' && 'En dør eller klap er åben',
-    c.window_state_capability === 'OPEN' && 'Et vindue er åbent',
-    c.window_state_capability === 'INTERMEDIATE' && 'Et vindue står på klem',
-  ].filter(Boolean);
-  const low = battery != null && battery < CAR_LOW_BATTERY && !charging;
-  const tone = low ? 'var(--warn)' : charging ? 'var(--accent)' : 'var(--good)';
-  const model = String(device.name || '').replace(/\s*\([^)]*\)\s*$/, ''); // the name ends in the chassis number
-  const bodyId = `andet-${device.id}`;
-  return (
-    <article className={styles.card} data-state={!unavailable && charging ? 'running' : 'idle'} data-open={open || undefined}>
-      <CardHead
-        icon={Car} title="Bil" room={model}
-        status={unavailable ? 'Ikke forbundet' : plug || '—'} open={open} onToggle={onToggle} bodyId={bodyId}
-      />
-
-      {(battery != null || range != null) && (
-        <div className={styles.brief}>
-          <div className={styles.briefLine}>
-            <BatteryMedium size={16} />
-            {battery != null && <b>{Math.round(battery)} %</b>}
-            {range != null && <span>{battery != null && '· '}{Math.round(range)} km rækkevidde</span>}
-          </div>
-          {battery != null && <ProgressBar left={battery} tone={tone} label="Batteri" />}
-        </div>
-      )}
-
-      {openings.map((text) => (
-        <div key={text} className={styles.note} data-tone="warn"><TriangleAlert size={18} strokeWidth={2.2} />{text}</div>
-      ))}
-
-      <Fold id={bodyId}>
-      {(battery != null || range != null) && (
-        <div className={styles.hero} style={{ '--tone': tone }}>
-          {battery != null && (
-            <ProgressRing progress={battery / 100}>
-              <span className={styles.left}>{Math.round(battery)} %</span>
-              <span className={styles.leftLabel}>batteri</span>
-            </ProgressRing>
-          )}
-          {range != null && (
-            <div className={styles.heroText}>
-              <div className={styles.program}>{Math.round(range)} km</div>
-              <div className={styles.phase}>rækkevidde</div>
-            </div>
-          )}
-        </div>
-      )}
-
-      <dl className={styles.facts}>
-        {locked != null && <Fact icon={locked ? Lock : LockOpen} label="Lås" value={locked ? 'Låst' : 'Ulåst'} />}
-        {plug && <Fact icon={PlugZap} label="Opladning" value={plug} />}
-        {doors && <Fact icon={DoorClosed} label="Døre og klapper" value={doors} />}
-        {windows && <Fact icon={AppWindow} label="Vinduer" value={windows} />}
-        {climate && <Fact icon={Fan} label="Klima" value={climate} />}
-        {mileage != null && mileage > 0 && <Fact icon={Gauge} label="Kilometertal" value={`${Math.round(mileage).toLocaleString('da-DK')} km`} />}
-      </dl>
-
-      </Fold>
-    </article>
-  );
-}
-
 const fmtMinutesOfDay = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 export default function OtherTab({ devices, loaded, flows, onControl, onReload }) {
@@ -686,7 +566,6 @@ export default function OtherTab({ devices, loaded, flows, onControl, onReload }
   const washers = (devices || []).filter((d) => d.class === 'washer');
   const vacuums = (devices || []).filter((d) => d.class === 'vacuumcleaner');
   const ps5 = (devices || []).filter((d) => d.id === PS5.deviceId);
-  const cars = (devices || []).filter((d) => d.class === 'car');
   if (!loaded) {
     return (
       <div className={styles.wrap} role="status" aria-label="Henter enheder">
@@ -694,13 +573,12 @@ export default function OtherTab({ devices, loaded, flows, onControl, onReload }
       </div>
     );
   }
-  if (!washers.length && !vacuums.length && !ps5.length && !cars.length) return <Empty icon={WashingMachine}>Ingen enheder fundet.</Empty>;
+  if (!washers.length && !vacuums.length && !ps5.length) return <Empty icon={WashingMachine}>Ingen enheder fundet.</Empty>;
   return (
     <div className={styles.wrap}>
       {washers.map((d) => <WasherCard key={d.id} device={d} {...fold(d.id)} />)}
       {vacuums.map((d) => <VacuumCard key={d.id} device={d} flows={flows} onControl={onControl} onReload={onReload} {...fold(d.id)} />)}
       {ps5.map((d) => <Ps5Card key={d.id} device={d} onReload={onReload} {...fold(d.id)} />)}
-      {cars.map((d) => <CarCard key={d.id} device={d} {...fold(d.id)} />)}
     </div>
   );
 }

@@ -148,7 +148,7 @@ again a minute later. Good to know:
 - `app/page.js` — the shell: sign-in state, the shared Homey data (polls every 20s, or the live
   stream) and the open tab
 - `app/AppChrome.js` — top bar, navigation (bottom bar on phones, tabs on wide screens) and the menu
-- `app/HeatingTab.js`, `LightingTab.js`, `WeatherTab.js`, `OtherTab.js`, `TemperatureTab.js`, `EnergyTab.js`, `ActivityTab.js` —
+- `app/HeatingTab.js`, `LightingTab.js`, `WeatherTab.js`, `OtherTab.js`, `CarTab.js`, `TemperatureTab.js`, `EnergyTab.js`, `ActivityTab.js` —
   one file per tab; `app/HeatingDay.js` is the day's chart on a Varme card; `app/ui.js` and `app/LightTile.js` hold the controls they share
 - `app/globals.css` — design tokens (light/dark theme) and shared classes; `app/*.module.css` hold each view's own styles
 - `app/api/auth/*` — OAuth login/callback/logout/status routes
@@ -159,6 +159,12 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.23.0** (2026-12-22) — New tab, BMW, with the car, which leaves Andet. It also shows more: the pressure in
+  each tyre (with a warning 0.3 bar under what BMW recommends), which door or window is open, the theft
+  alarm, kWh in the battery, and while it charges the power, target and time it is done. That comes
+  from the Logic variable "CarStatus", which the HomeyScript in `BMW Car/car_status.js` fills from the BMW
+  app; without it those fields are left out. "Ikke i stik" is only said when the car has said so: the app
+  calls any car that is not charging unplugged.
 - **2.22.1** (2026-12-22) — The car's lock says "Ulåst" when it is not locked, where it said "Ukendt". The lock
   follows the car once CarData Streaming is set up on BMW's site.
 - **2.22.0** (2026-12-22) — The car is on Andet, from the Homey app "BMW / Mini Connected": battery, range,
