@@ -159,6 +159,8 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.22.1** (2026-12-22) — The car's lock says "Ulåst" when it is not locked, where it said "Ukendt". The lock
+  follows the car once CarData Streaming is set up on BMW's site.
 - **2.22.0** (2026-12-22) — The car is on Andet, from the Homey app "BMW / Mini Connected": battery, range,
   charging, doors, windows, lock and mileage. Read-only. That app's "alarm" means the car has not
   reported itself locked, which BMW only sends now and then: the card shows the lock as unknown then,

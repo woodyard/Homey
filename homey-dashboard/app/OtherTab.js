@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Activity, AppWindow, BatteryMedium, Bot, CalendarDays, Car, ChevronDown, CircleCheck, Clock, DoorClosed, Droplets, Fan, Gamepad2, Gauge,
-  House, Info, LoaderCircle, Lock, Moon, Pause, Play, PlugZap, RotateCw, Sparkles, Timer, TriangleAlert, Undo2, WashingMachine, Zap,
+  House, Info, LoaderCircle, Lock, LockOpen, Moon, Pause, Play, PlugZap, RotateCw, Sparkles, Timer, TriangleAlert, Undo2, WashingMachine, Zap,
 } from 'lucide-react';
 import { dec } from '../lib/format';
 import { bedtimeMinutes, extensionEnd, normallyOn, ps5Plan, PS5 } from '../lib/ps5';
@@ -601,8 +601,8 @@ function CarCard({ device, open, onToggle }) {
   const doors = CAR_OPENING[c.door_state_capability];
   const windows = CAR_OPENING[c.window_state_capability];
   const climate = CAR_CLIMATE[c.climate_status_capability];
-  // The app's "alarm" is no alarm: it means the car has not reported itself locked, which it
-  // also says when BMW has sent no lock status. So anything but locked is shown as unknown.
+  // The app's "alarm" is no alarm: it means the car is not locked. (It also says so before BMW
+  // has sent any lock status, which needs CarData Streaming set up on BMW's site.)
   const locked = typeof c.alarm_generic === 'boolean' ? !c.alarm_generic : null;
   const openings = [
     c.door_state_capability === 'OPEN' && 'En dør eller klap er åben',
@@ -654,7 +654,7 @@ function CarCard({ device, open, onToggle }) {
       )}
 
       <dl className={styles.facts}>
-        {locked != null && <Fact icon={Lock} label="Lås" value={locked ? 'Låst' : 'Ukendt'} />}
+        {locked != null && <Fact icon={locked ? Lock : LockOpen} label="Lås" value={locked ? 'Låst' : 'Ulåst'} />}
         {plug && <Fact icon={PlugZap} label="Opladning" value={plug} />}
         {doors && <Fact icon={DoorClosed} label="Døre og klapper" value={doors} />}
         {windows && <Fact icon={AppWindow} label="Vinduer" value={windows} />}
@@ -662,9 +662,6 @@ function CarCard({ device, open, onToggle }) {
         {mileage != null && mileage > 0 && <Fact icon={Gauge} label="Kilometertal" value={`${Math.round(mileage).toLocaleString('da-DK')} km`} />}
       </dl>
 
-      {locked === false && (
-        <p className={styles.hint}>Homey har ikke fået at vide, at bilen er låst. BMW sender det kun en gang imellem, så se i BMW-appen, hvis du er i tvivl.</p>
-      )}
       </Fold>
     </article>
   );
