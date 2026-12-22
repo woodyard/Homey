@@ -159,6 +159,9 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.21.0** (2026-12-22) — Strøm opens on Dag, and at once: the server answers with the readings and
+  prices it has and fetches newer ones meanwhile, where the tab used to wait for both. The view is no
+  longer remembered. While there is nothing to show, the placeholder says what is being fetched.
 - **2.20.0** (2026-12-22) — Polish. Numbers have a decimal comma everywhere. The weakest grey text and the
   charts' axes are darker (4.5:1), and the chosen button in the dark theme stands out. Varme's chart
   shows "no heat" in grey, so blue only means an open window. No sun on rain at night in Vejr. The

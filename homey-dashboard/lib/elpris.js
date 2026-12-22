@@ -100,6 +100,9 @@ export async function refreshPrices(meters, from) {
   return !!(store.tariffs && store.spot);
 }
 
+// Whether there are prices to use, also while newer ones are on their way.
+export const havePrices = (meters) => !!(store.tariffs && store.spot) && meters.length > 0 && meters.every((m) => m.tariffs.length);
+
 // The last hour (ms) with a price: the end of today, or of tomorrow once those are out.
 export const lastPricedHour = () => store.spot.last;
 

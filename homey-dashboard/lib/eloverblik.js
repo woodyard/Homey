@@ -5,7 +5,7 @@
 // Energinet asks for at most one new access token a day and few calls, so everything is kept in
 // memory. The metering points are looked up at run time: no id, address or name belongs in the code.
 
-import { lastPricedHour, priceAt, refreshPrices } from './elpris';
+import { havePrices, lastPricedHour, priceAt, refreshPrices } from './elpris';
 
 const API = 'https://api.eloverblik.dk/customerapi/api';
 const TZ = 'Europe/Copenhagen'; // the meters' day; the container itself runs in UTC
@@ -16,6 +16,8 @@ const DETAILS_TTL = 24 * HOUR; // a new name on eloverblik.dk shows within a day
 const DATA_TTL = 3 * HOUR; // readings arrive about once a day
 const RETRY_AFTER = 60_000; // Energinet asks for a minute's wait after 429/503
 const TIMEOUT = 60_000;
+
+const QUICK_WAIT = 150; // a quick answer does not wait longer than this for anything new
 
 const HOUR_DAYS = 31; // how far back the tab gets single hours
 
@@ -228,8 +230,27 @@ async function readings() {
 // price in kr./kWh and q its tariffs and tax. VAT is included. `ahead` is the hours to come, the
 // current one first (t its start in ms). When Eloverblik fails, the last readings are served with
 // `stale` set; without prices, c, p and q are null, `ahead` is empty and `priced` false.
-export async function getConsumption() {
-  const data = await readings();
-  const priced = await refreshPrices(data.meters, data.from);
-  return { ...withPrices(data, priced), ahead: priced ? pricesAhead(data.meters) : [], ...(data.stale ? { stale: true } : {}) };
+//
+// Both sources can take many seconds. With `quick` the answer is what is at hand, with
+// `refreshing` set when something newer is being fetched meanwhile: ask again without it. Only
+// the very first readings after a start are waited for, as there is nothing to show before them.
+export async function getConsumption({ quick = false } = {}) {
+  let refreshing = false;
+  const inTime = async (work) => {
+    if (!quick) return true;
+    const done = await Promise.race([work.then(() => true), new Promise((r) => { setTimeout(r, QUICK_WAIT, false); })]);
+    if (!done) refreshing = true;
+    return done;
+  };
+  const old = store.data?.value;
+  const reading = readings();
+  const data = !old || await inTime(reading) ? await reading : old;
+  const pricing = refreshPrices(data.meters, data.from);
+  const priced = await inTime(pricing) ? await pricing : havePrices(data.meters);
+  return {
+    ...withPrices(data, priced),
+    ahead: priced ? pricesAhead(data.meters) : [],
+    ...(data.stale ? { stale: true } : {}),
+    ...(refreshing ? { refreshing: true } : {}),
+  };
 }

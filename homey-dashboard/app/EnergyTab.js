@@ -4,7 +4,8 @@
 // month. One row per hour/day/month, newest first: the use to the left (the meters stacked), the
 // price of a kWh to the right. A tap on a row opens its figures per meter. Below it, the month or
 // the year is held up against the one a year before. Priser looks the other way: the price of each
-// hour from now on, as far as the prices are out.
+// hour from now on, as far as the prices are out. The tab opens on Dag with what the server has at
+// hand; newer readings and prices come in after that.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Zap } from 'lucide-react';
@@ -12,7 +13,6 @@ import { clamp, cx, Empty, ErrorBox } from './ui';
 import styles from './EnergyTab.module.css';
 
 const VIEWS = [['prices', 'Priser'], ['day', 'Dag'], ['month', 'Måned'], ['year', 'År']];
-const VIEW_KEY = 'homey-energy-view-v1';
 const RELOAD_MS = 60 * 60 * 1000; // for a screen that stays on; the server has its own cache
 const PRICE_RETRY_MS = 70 * 1000; // prices missing: the server tries again after a minute
 const BACK_AFTER_MS = 10 * 60 * 1000; // back in the app after longer than this: load again
@@ -456,38 +456,45 @@ const STEP_LABELS = { day: ['Dagen før', 'Dagen efter'], month: ['Måneden før
 
 const NO_PAGES = [];
 
+let lastData = null; // shown at once when the tab is opened again
+
+function Loading({ children }) {
+  return <div className={cx('hd-skeleton', styles.skeleton)} role="status"><Zap size={22} />{children}</div>;
+}
+
 export default function EnergyTab() {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(lastData);
   const [error, setError] = useState('');
-  const [view, setView] = useState('month');
+  const [view, setView] = useState('day');
   const [page, setPage] = useState({}); // view -> the page picked; none = the newest
   const [picked, setPicked] = useState(null); // the open row
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(VIEW_KEY);
-      if (VIEWS.some(([key]) => key === saved)) setView(saved);
-    } catch { /* storage blocked: start on Måned */ }
     let cancelled = false;
     let retry = null;
     let asked = 0;
-    async function load() {
+    // quick: what the server has now. When it is fetching something newer, that is waited for next.
+    async function load(quick) {
       clearTimeout(retry);
       asked = Date.now();
       try {
-        const r = await fetch('/api/energy');
+        const r = await fetch(`/api/energy${quick ? '?quick=1' : ''}`);
         const json = await r.json();
         if (!r.ok) throw new Error(json.error || 'Kunne ikke hente elforbruget');
         if (cancelled) return;
+        lastData = json;
         setData(json); setError('');
-        if (!json.priced) retry = setTimeout(load, PRICE_RETRY_MS);
+        if (json.refreshing) load(false);
+        else if (!json.priced) retry = setTimeout(load, PRICE_RETRY_MS, false);
       } catch (e) {
-        if (!cancelled) setError(String(e.message || e));
+        if (cancelled) return;
+        setError(String(e.message || e));
+        setData((prev) => prev && { ...prev, refreshing: false });
       }
     }
-    load();
-    const iv = setInterval(load, RELOAD_MS);
-    const onVisible = () => { if (document.visibilityState === 'visible' && Date.now() - asked > BACK_AFTER_MS) load(); };
+    load(true);
+    const iv = setInterval(load, RELOAD_MS, false);
+    const onVisible = () => { if (document.visibilityState === 'visible' && Date.now() - asked > BACK_AFTER_MS) load(true); };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
@@ -506,7 +513,6 @@ export default function EnergyTab() {
   function pickView(next) {
     setView(next);
     setPicked(null);
-    try { localStorage.setItem(VIEW_KEY, next); } catch { /* only this visit */ }
   }
 
   function turn(by) {
@@ -527,8 +533,9 @@ export default function EnergyTab() {
       </div>
 
       {error && <ErrorBox style={{ margin: 0 }}>{error}</ErrorBox>}
-      {!data && !error && <div className={cx('hd-skeleton', styles.skeleton)} role="status" aria-label="Henter elforbruget" />}
-      {data && ahead && <Prices ahead={data.ahead} />}
+      {!data && !error && <Loading>Henter elforbruget…</Loading>}
+      {data && ahead && (data.refreshing && !data.ahead.some((x) => x.p != null && x.t + HOUR_MS > Date.now())
+        ? <Loading>Henter elpriserne…</Loading> : <Prices ahead={data.ahead} />)}
       {data && !shown && !ahead && <Empty icon={Zap}>Ingen målinger endnu.</Empty>}
 
       {shown && (
@@ -568,7 +575,7 @@ export default function EnergyTab() {
           {!ahead && data.stale && ' Eloverblik svarer ikke lige nu, så det er de senest hentede.'}
           {data.priced
             ? ' Prisen er spotpris plus nettarif, afgift og moms. Abonnementer er ikke med.'
-            : !ahead && ' Elpriserne kan ikke hentes lige nu.'}
+            : !ahead && (data.refreshing ? ' Henter elpriserne…' : ' Elpriserne kan ikke hentes lige nu.')}
           {data.priced && shown?.rows.some((r) => r.p == null) && ' Priserne går tilbage til oktober 2025.'}
         </p>
       )}
