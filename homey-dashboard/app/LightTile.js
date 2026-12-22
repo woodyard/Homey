@@ -17,6 +17,20 @@ const WARMTH_TRACK = `linear-gradient(90deg, ${tempColor(0)}, ${tempColor(1)})`;
 // A single bulb as a glowing tile with live state. `al` is resolveLightMode's
 // { mode, guess, st } for lights AdaptiveLighting manages, else null.
 const LIGHT_MODE_LABEL = { auto: 'Auto', manual: 'Manuelt', drift: 'Manuelt?', forced: 'Låst', off: 'Slukket', unknown: '—' };
+
+// What the mode means, in words, for the opened tile: a phone has no tooltip.
+function explainMode(al, on) {
+  if (!al || !on) return '';
+  const { mode, guess, st } = al;
+  const profile = st?.profile ? slotName(st.profile) : '';
+  if (mode === 'manual') return guess ? 'Ser ud til at være sat i hånden' : 'Sat i hånden, følger ikke tidsplanen';
+  if (mode === 'drift') return 'Ændret i hånden. Regnes som manuel ved næste tjek';
+  if (mode === 'forced') return profile ? `Låst til ${profile}` : 'Låst';
+  if (mode !== 'auto') return '';
+  if (!guess && isIdle(st)) return 'Dæmpet, fordi rummet er tomt';
+  return `Følger tidsplanen${profile ? `: ${profile}` : ''}${typeof st?.factor === 'number' && st.factor < 1 ? ', dæmpet efter dagslyset' : ''}`;
+}
+
 export default function LightTile({ device, al, onToggle, onSet }) {
   const [open, setOpen] = useState(false);
   const mode = al ? al.mode : null;
@@ -36,6 +50,7 @@ export default function LightTile({ device, al, onToggle, onSet }) {
     ? `${mode === 'forced' && al.st?.profile ? `Låst ${slotName(al.st.profile)}` : LIGHT_MODE_LABEL[mode] || mode}${al.guess ? ' (gættet)' : ''}${!al.guess && mode !== 'off' && isIdle(al.st) ? ' · dæmpet' : ''}`
     : '';
   const alText = al && al.st ? describeLightStatus(al.st) : '';
+  const why = explainMode(al, on);
   // A lit tile is tinted by the bulb's own colour with a glow that grows with brightness.
   const level = dim != null ? dim : 0.75;
   const tileStyle = on ? {
@@ -80,7 +95,7 @@ export default function LightTile({ device, al, onToggle, onSet }) {
             <span className={styles.tileName}>{device.name}</span>
             <span className={styles.tileMeta}>
               {unavailable && <span className={styles.warnIcon} title="Utilgængelig"><TriangleAlert size={12} /></span>}
-              <span>{on ? (dim != null ? `${Math.round(dim * 100)}%` : 'Tændt') : 'Slukket'}</span>
+              <span>{unavailable ? 'Ingen forbindelse' : on ? (dim != null ? `${Math.round(dim * 100)}%` : 'Tændt') : 'Slukket'}</span>
               {/* Auto is the normal state and gets no tag: only what differs from it is shown.
                   Manual is the hand Heating uses for a manual target, without the word. */}
               {(mode === 'manual' || mode === 'drift') && (
@@ -100,6 +115,7 @@ export default function LightTile({ device, al, onToggle, onSet }) {
       </div>
       {open && canAdjust && (
         <div className={styles.tileSliders}>
+          {why && <div className={styles.why}>{why}</div>}
           {canDim && (
             <SliderRow
               icon={SunMedium} label={`${device.name} lysstyrke`} value={dim ?? 0}

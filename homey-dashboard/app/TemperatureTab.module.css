@@ -12,9 +12,11 @@
 
 .chartCard { padding: 14px 12px; min-width: 0; }
 .chartWrap { position: relative; min-height: 260px; }
-.chartWrap svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.chartWrap > svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
 .axisText { font-size: 11px; font-variant-numeric: tabular-nums; }
 .line { transition: opacity 0.2s; }
+.moment { font-size: 11px; font-weight: 650; fill: var(--ink-contrast); font-variant-numeric: tabular-nums; }
+.momentBg { fill: var(--ink); }
 
 .chartSkeleton {
   height: 260px; display: grid; place-items: center;
@@ -36,7 +38,7 @@
 
 .tooltip {
   position: absolute; top: 6px; z-index: 2;
-  min-width: 170px; max-width: min(290px, calc(50% - 16px)); max-height: 280px; overflow: hidden;
+  min-width: 170px; max-width: min(290px, calc(50% - 16px));
   background: var(--surface-solid); border: 1px solid var(--border); box-shadow: var(--shadow);
   border-radius: 12px; padding: 10px 12px;
   pointer-events: none; font-size: 12px;
@@ -53,6 +55,9 @@
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   margin: 4px 2px -2px; font-size: 13.5px; color: var(--muted);
 }
+
+.pickHead > button { flex-shrink: 0; }
+.pickMoment { color: var(--text); font-variant-numeric: tabular-nums; }
 
 .sensors { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
@@ -73,6 +78,7 @@
 }
 .sensorName { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .sensor:not(.sensorOn) .sensorName { color: var(--muted); }
+.sensorZone { margin-top: -4px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sensorNameText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sensorValue { font-size: 24px; font-weight: 650; letter-spacing: -0.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .sensorRange { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

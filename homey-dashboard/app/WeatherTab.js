@@ -324,7 +324,7 @@ export default function WeatherTab() {
   const windDeg = cur.wind_direction_10m || 0;
 
   const stats = [
-    { Icon: Droplets, label: 'Luftfugtighed', value: `${cur.relative_humidity_2m}%` },
+    { Icon: Droplets, label: 'Fugtighed', value: `${cur.relative_humidity_2m}%` },
     {
       Icon: Wind, label: 'Vind', title: `Vind fra ${windDir(cur.wind_direction_10m)} (${Math.round(windDeg)}°)`,
       value: (
@@ -336,7 +336,7 @@ export default function WeatherTab() {
       ),
     },
     { Icon: Umbrella, label: 'Nedbør', value: <>{cur.precipitation}<span className={styles.statUnit}>mm</span></> },
-    { Icon: Sunrise, label: 'Dagslys', title: 'Solopgang og solnedgang', value: `${timeOnly(daily.sunrise[0])}–${timeOnly(daily.sunset[0])}` },
+    { Icon: Sunrise, label: 'Sol', title: 'Solopgang og solnedgang', value: `${timeOnly(daily.sunrise[0])}–${timeOnly(daily.sunset[0])}` },
   ];
 
   const weekMin = Math.min(...daily.temperature_2m_min);
@@ -386,24 +386,25 @@ export default function WeatherTab() {
             <div className={styles.heroPlace}><MapPin size={14} /> {data.place}</div>
             <div className={styles.heroCond}>{curDesc}</div>
             <div className={styles.heroTemp}>{Math.round(avgT)}°</div>
-            <div className={styles.heroMeta}>
-              Føles som {Math.round(cur.apparent_temperature)}° · Maks {Math.round(todayMax)}° · Min {Math.round(todayMin)}°
-            </div>
-            {bothT && (
-              <div className={styles.heroSources}>
-                <span className={styles.glassChip}>
-                  {diffT <= 1
-                    ? <><Check size={12} strokeWidth={3} /> Kilderne er enige</>
-                    : <><TriangleAlert size={12} /> Afviger {diffT.toFixed(1)}°</>}
-                </span>
-                <span className={styles.heroSourcesText}>
-                  Open-Meteo {Math.round(omT)}° {heroIcon} · YR {Math.round(yrT)}° {yrIcon(yr.current.symbol)}
-                </span>
-              </div>
-            )}
           </div>
           <div className={styles.heroEmoji} aria-hidden="true">{heroIcon}</div>
         </div>
+        {/* Under the icon, not beside it, so they have the card's whole width on a phone */}
+        <div className={styles.heroMeta}>
+          Føles som {Math.round(cur.apparent_temperature)}° · Maks {Math.round(todayMax)}° · Min {Math.round(todayMin)}°
+        </div>
+        {bothT && (
+          <div className={styles.heroSources}>
+            <span className={styles.glassChip}>
+              {diffT <= 1
+                ? <><Check size={12} strokeWidth={3} /> Kilderne er enige</>
+                : <><TriangleAlert size={12} /> Afviger {diffT.toFixed(1)}°</>}
+            </span>
+            <span className={styles.heroSourcesText}>
+              Open-Meteo {Math.round(omT)}° {heroIcon} · YR {Math.round(yrT)}° {yrIcon(yr.current.symbol)}
+            </span>
+          </div>
+        )}
         <div className={styles.statGrid}>
           {stats.map(({ Icon, label, value, title }) => (
             <div key={label} className={styles.statTile} title={title}>

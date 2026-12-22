@@ -37,6 +37,7 @@
   font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums;
 }
 .tileSliders { display: flex; flex-direction: column; gap: 2px; padding: 0 14px 10px 20px; }
+.why { margin: 0 0 4px -6px; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .warnIcon { display: inline-flex; color: var(--warn); flex: none; }
 .drift { outline: 1px dashed var(--warn); outline-offset: -1px; }
 .hand { padding: 4px 6px; }

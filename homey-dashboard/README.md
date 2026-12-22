@@ -159,6 +159,12 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.19.0** (2026-12-22) — Better on a phone. Lys starts with how many lights are on in the house and
+  "Sluk alt"; that and Varme's master switch ask before they switch everything off. Temperaturer's chart
+  is read with a finger: the moment stays, and the sensor cards show what each one measured then ("Vis nu"
+  goes back); the cards name their room. Vejr's top is lower, so the hours are on the first screen. What
+  only a mouse could show is now written out: the period on a day strip (tap another), why a light is as it
+  is (in its opened tile) and what the live dot means (tap it, or see the menu).
 - **2.18.1** (2026-12-22) — A short Homey failure no longer looks like a logout: the server answers 502 for it
   (401 only when Athom refuses the login), what is on screen stays, and the read is tried again after 20
   seconds. Vejr keeps the last weather when a refresh fails, with "Prøv igen". Varme and Andet no longer say

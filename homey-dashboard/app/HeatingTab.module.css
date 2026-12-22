@@ -8,7 +8,7 @@
 /* ---------- summary + master switch ---------- */
 
 .summary {
-  display: flex; align-items: center; gap: 14px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
   padding: 14px 12px 14px 16px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: var(--shadow);

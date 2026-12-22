@@ -36,6 +36,11 @@ function shortZone(zone) {
   return parts[parts.length - 1] || 'Uden rum';
 }
 
+const fmtMoment = (ms) => {
+  const d = new Date(ms);
+  return `${d.toLocaleDateString('da-DK', { weekday: 'short', day: 'numeric', month: 'short' })} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+};
+
 function fmtTemp(value) {
   return typeof value === 'number' ? `${value.toFixed(1)}°` : '—';
 }
@@ -69,9 +74,12 @@ function SensorSwatch({ color, dash, off }) {
   );
 }
 
-function TemperatureChart({ sensors, series, period, loading }) {
+// `at` is the moment being read off the chart ({ ms, cards }), onAt sets it. On a narrow chart the
+// readings stand on the sensor cards (`cards`): a box with every sensor would cover the chart.
+function TemperatureChart({ sensors, series, period, loading, at, onAt }) {
   const wrapRef = useRef(null);
-  const [hover, setHover] = useState(null);
+  const releaseRef = useRef(null);
+  useEffect(() => () => clearTimeout(releaseRef.current), []);
   // Draw in real pixels (viewBox = rendered width) so labels stay 11px on a phone too.
   const [width, setWidth] = useState(1100);
   const gradientId = `temp-area-${useId().replace(/:/g, '')}`;
@@ -90,7 +98,7 @@ function TemperatureChart({ sensors, series, period, loading }) {
   }, []);
 
   const W = width;
-  const H = Math.round(Math.max(240, Math.min(420, width * 0.42)));
+  const H = Math.round(Math.max(260, Math.min(420, width * 0.42)));
   const compact = width < 560;
   const margin = { left: compact ? 34 : 44, right: compact ? 10 : 18, top: 14, bottom: 32 };
 
@@ -134,14 +142,31 @@ function TemperatureChart({ sensors, series, period, loading }) {
     return date.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' });
   }
 
-  function onMove(event) {
+  // Mouse: follow it, and stop when it leaves. Finger: a tap or a sideways drag reads the chart,
+  // and the reading stays when the finger lifts. Scrolling the page past the chart (the browser
+  // takes the finger over: pointercancel) reads nothing.
+  function onPointer(event) {
     if (chart.empty) return;
+    clearTimeout(releaseRef.current);
     const rect = event.currentTarget.getBoundingClientRect();
     const relativeX = Math.max(margin.left, Math.min(W - margin.right, ((event.clientX - rect.left) / rect.width) * W));
     const ms = chart.xMin + ((relativeX - margin.left) / (W - margin.left - margin.right)) * (chart.xMax - chart.xMin);
-    const values = chart.usable.map((item) => ({ sensor: item.sensor, entry: closestEntry(item.entries, ms) })).filter((item) => item.entry);
-    setHover({ x: relativeX, ms, values });
+    onAt({ ms, cards: compact });
   }
+  function onLeave(event) {
+    clearTimeout(releaseRef.current);
+    if (event.pointerType === 'mouse') onAt(null);
+    else if (!compact) releaseRef.current = setTimeout(() => onAt(null), 5000); // the box covers the chart
+  }
+
+  let hover = null;
+  if (at && !chart.empty) {
+    const ms = Math.max(chart.xMin, Math.min(chart.xMax, at.ms));
+    const values = chart.usable.map((item) => ({ sensor: item.sensor, entry: closestEntry(item.entries, ms) })).filter((item) => item.entry);
+    hover = { x: chart.x(ms), ms, values };
+  }
+  const moment = hover ? fmtMoment(hover.ms) : '';
+  const momentW = moment.length * 6.2 + 12;
 
   // Tooltip sits on the side of the crosshair with the most room.
   const hoverPct = hover ? (hover.x / W) * 100 : 0;
@@ -166,7 +191,7 @@ function TemperatureChart({ sensors, series, period, loading }) {
         <svg
           viewBox={`0 0 ${W} ${H}`} role="img"
           aria-label={`Temperaturhistorik for ${sensors.length} målere`}
-          onMouseMove={onMove} onMouseLeave={() => setHover(null)}
+          onPointerDown={onPointer} onPointerMove={onPointer} onPointerLeave={onLeave} onPointerCancel={() => onAt(null)}
         >
           {chart.paths.length === 1 && (
             <defs>
@@ -190,9 +215,9 @@ function TemperatureChart({ sensors, series, period, loading }) {
               </text>
             </g>
           ))}
-          {chart.xTicks.map((tick) => (
+          {chart.xTicks.map((tick, i) => (
             <text
-              key={tick} x={chart.x(tick)} y={H - 10} textAnchor="middle"
+              key={tick} x={chart.x(tick)} y={H - 10} textAnchor={i === chart.xTicks.length - 1 ? 'end' : 'middle'}
               className={styles.axisText} style={{ fill: 'var(--chart-axis)' }}
             >
               {xLabel(tick)}
@@ -226,6 +251,12 @@ function TemperatureChart({ sensors, series, period, loading }) {
               style={{ fill: sensor.color, stroke: 'var(--surface-solid)' }} strokeWidth="2"
             />
           ))}
+          {hover && compact && (
+            <g transform={`translate(${Math.max(momentW / 2, Math.min(W - momentW / 2, hover.x)).toFixed(1)} 4)`}>
+              <rect x={-momentW / 2} y={-10} width={momentW} height={20} rx={7} className={styles.momentBg} />
+              <text y={4} textAnchor="middle" className={styles.moment}>{moment}</text>
+            </g>
+          )}
         </svg>
       )}
       {!chart.empty && loading && (
@@ -236,10 +267,10 @@ function TemperatureChart({ sensors, series, period, loading }) {
           </span>
         </div>
       )}
-      {!chart.empty && hover && (
+      {hover && !compact && (
         <div className={styles.tooltip} style={tooltipStyle}>
           <span className={styles.tooltipTime}>
-            {`${new Date(hover.ms).toLocaleDateString('da-DK', { weekday: 'short', day: 'numeric', month: 'short' })} ${new Date(hover.ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`}
+            {moment}
           </span>
           {hover.values.map(({ sensor, entry }) => (
             <span key={sensor.key} className={styles.tooltipRow}>
@@ -259,6 +290,7 @@ export default function TemperatureTab() {
   const [selected, setSelected] = useState([]);
   const [series, setSeries] = useState([]);
   const [period, setPeriod] = useState('last7Days');
+  const [at, setAt] = useState(null); // the moment read off the chart
   const [loadingSensors, setLoadingSensors] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState('');
@@ -345,6 +377,12 @@ export default function TemperatureTab() {
     return map;
   }, [series]);
 
+  // While a moment is read on a phone, the cards show what each sensor measured then.
+  const sortedByKey = useMemo(() => new Map(series.map((item) => (
+    [item.key, [...(item.entries || [])].sort((a, b) => new Date(a.t) - new Date(b.t))]
+  ))), [series]);
+  const reading = at && at.cards && selected.length > 0 ? at : null;
+
   function toggle(key) {
     setSelected((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
   }
@@ -356,7 +394,7 @@ export default function TemperatureTab() {
       <div className={styles.bar}>
         <div className={`hd-seg ${styles.periods}`} role="group" aria-label="Periode">
           {PERIODS.map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}>
+            <button key={value} type="button" aria-pressed={period === value} onClick={() => { setPeriod(value); setAt(null); }}>
               {label}
             </button>
           ))}
@@ -377,10 +415,16 @@ export default function TemperatureTab() {
       )}
 
       <div className={`hd-card ${styles.chartCard}`}>
-        <TemperatureChart sensors={activeSensors} series={series} period={period} loading={loadingData || loadingSensors} />
+        <TemperatureChart sensors={activeSensors} series={series} period={period} loading={loadingData || loadingSensors} at={at} onAt={setAt} />
       </div>
 
-      {sensors.length > 0 && (
+      {reading && (
+        <div className={styles.pickHead}>
+          <span>Målt <b className={styles.pickMoment}>{fmtMoment(reading.ms)}</b></span>
+          <button type="button" className="hd-btn hd-btn-sm" onClick={() => setAt(null)}>Vis nu</button>
+        </div>
+      )}
+      {sensors.length > 0 && !reading && (
         <div className={styles.pickHead}>
           <span className="hd-num">{selected.length} af {sensors.length} vist</span>
           <button
@@ -396,7 +440,8 @@ export default function TemperatureTab() {
         {coloredSensors.map((sensor) => {
           const checked = selectedSet.has(sensor.key);
           const stat = statsByKey.get(sensor.key);
-          const latest = typeof sensor.latest === 'number' ? sensor.latest : (stat ? stat.last : null);
+          const then = reading && checked ? closestEntry(sortedByKey.get(sensor.key) || [], reading.ms) : null;
+          const latest = reading ? then?.v : typeof sensor.latest === 'number' ? sensor.latest : (stat ? stat.last : null);
           return (
             <button
               key={sensor.key} type="button" aria-pressed={checked} title={`${sensor.name} · ${shortZone(sensor.zone)}`}
@@ -407,9 +452,10 @@ export default function TemperatureTab() {
                 <SensorSwatch color={sensor.color} dash={sensor.dash} off={!checked} />
                 <span className={styles.sensorNameText}>{sensor.name}</span>
               </span>
+              <span className={styles.sensorZone}>{shortZone(sensor.zone)}</span>
               <span className={styles.sensorValue}>{fmtTemp(latest)}</span>
               <span className={styles.sensorRange}>
-                {checked && stat ? `${fmtTemp(stat.min)} – ${fmtTemp(stat.max)}` : shortZone(sensor.zone)}
+                {checked ? (stat ? `${fmtTemp(stat.min)} – ${fmtTemp(stat.max)}` : '') : 'Skjult på grafen'}
               </span>
             </button>
           );

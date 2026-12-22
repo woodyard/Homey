@@ -415,7 +415,7 @@ export default function Page() {
           <>
             {errBox}
             {tab === 'heating' && <HeatingTab devices={devices} loaded={devicesLoaded} zones={zones} flows={flows} onControl={controlDevice} onReload={reload} />}
-            {tab === 'lighting' && <LightingTab devices={devices} zones={zones} flows={flows} alStatus={alStatus} alVars={alVars} onControl={controlDevice} onReload={reload} />}
+            {tab === 'lighting' && <LightingTab devices={devices} loaded={devicesLoaded} zones={zones} flows={flows} alStatus={alStatus} alVars={alVars} onControl={controlDevice} onReload={reload} />}
             {tab === 'temperatures' && <TemperatureTab />}
             {tab === 'energy' && <EnergyTab />}
             {tab === 'other' && <OtherTab devices={devices} loaded={devicesLoaded} flows={flows} onControl={controlDevice} onReload={reload} />}

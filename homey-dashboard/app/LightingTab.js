@@ -4,7 +4,7 @@
 // from the Homey adaptivelighting.js script, with the mode the script reports per light.
 // Rooms whose Daytime colour follows the sun show that curve on the strip. Lights the script
 // does not manage are shown too, in their room: other bulbs, and plugs whose type is set to
-// Light in Homey. On a phone each room is folded, as on Varme: its name, how many lights are on,
+// Light in Homey. At the top, how many lights are on in the whole house, with "Sluk alt". On a phone each room is folded, as on Varme: its name, how many lights are on,
 // a switch for all of them and anything that differs from Auto. Opened, it shows the schedule
 // and each light, and each light opens again for its brightness and colour. On a room with a
 // light in Manual, a Manual line as on Varme says which, with Nulstil, which runs the room's
@@ -14,7 +14,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown, Clock, Hand, LoaderCircle, Pin, RotateCcw, Sun, Sunrise, Sunset,
+  ChevronDown, Clock, Hand, Lightbulb, LoaderCircle, Pin, RotateCcw, Sun,
 } from 'lucide-react';
 import {
   AL_ROOMS, getSunTimes, phaseList, activePhase, tempColor, fmtMinutes, copenhagenMinutesNow,
@@ -22,12 +22,16 @@ import {
   noteManualChange,
 } from '../lib/adaptiveLighting';
 import {
-  cx, cmpZonePath, DayStrip, fmtDuration, fmtLongDuration, NoMotion, Pill, Presence, ProgressBar, roomNameFromPath, SPIN, Toggle,
+  Confirm, cx, cmpZonePath, DayStrip, fmtDuration, fmtLongDuration, NoMotion, Presence, ProgressBar, roomNameFromPath, SPIN, Toggle,
 } from './ui';
 import { emptyRoomPlan, emptySince, OFF_AT, secondsToOffAt } from '../lib/emptyRoom';
 import { slotName } from '../lib/heatingState';
 import LightTile from './LightTile';
 import styles from './LightingTab.module.css';
+
+const isOn = (d) => !!(d.capabilities && d.capabilities.onoff === true);
+// The lights a switch here may switch: not an always-on plug, nor one without a connection
+const canSwitch = (d) => 'onoff' in (d.capabilities || {}) && !d.alwaysOn && d.available !== false;
 
 function warmthLabel(t) {
   if (t >= 0.75) return 'meget varm';
@@ -55,11 +59,12 @@ function guessResetFlow(tokens, resetFlows) {
   return bestScore > 0 ? best : null;
 }
 
-export default function LightingTab({ devices, zones, flows, alStatus, alVars, onControl, onReload }) {
+export default function LightingTab({ devices, loaded, zones, flows, alStatus, alVars, onControl, onReload }) {
   const sun = useMemo(() => getSunTimes(new Date()), []);
   const [busy, setBusy] = useState(() => new Set());
   const [roomErr, setRoomErr] = useState({}); // area -> why its reset failed, shown in its card
   const [mapping, setMapping] = useState({});
+  const [askOff, setAskOff] = useState(false); // "Sluk alle lamper?" is showing
   const nowMin = copenhagenMinutesNow();
   const todayWeekend = isWeekendScheduleNow(); // the strips show the schedule in effect today
 
@@ -207,18 +212,43 @@ export default function LightingTab({ devices, zones, flows, alStatus, alVars, o
     }
   }
 
-  const tonePill = (tone) => ({ background: `var(--${tone}-soft)`, color: `var(--${tone})`, borderColor: 'transparent', fontWeight: 600 });
+  // The whole house: every light with a card here
+  const devsOf = ({ members, extras }) => [...members.map((m) => deviceById.get(m.id)).filter(Boolean), ...extras];
+  const allOn = orderedAreas.flatMap(devsOf).filter(isOn);
+  const roomsOn = orderedAreas.filter((a) => devsOf(a).some(isOn)).length;
+  const toSwitchOff = onControl ? allOn.filter(canSwitch) : [];
+  const lamps = (n) => `${n} ${n === 1 ? 'lampe' : 'lamper'}`;
+  let title = 'Lys';
+  let sub = 'Henter status…';
+  if (loaded) {
+    title = allOn.length ? `${lamps(allOn.length)} tændt` : 'Alt lys er slukket';
+    sub = allOn.length ? `I ${roomsOn} rum` : '';
+  }
 
   return (
     <div>
-
-      <div className={styles.alBar}>
-        <Pill><Sunrise size={14} className={styles.amber} /> Solopgang <b className="hd-num">{fmtMinutes(sun.sunriseMinutes)}</b></Pill>
-        <Pill><Sunset size={14} className={styles.amber} /> Solnedgang <b className="hd-num">{fmtMinutes(sun.sunsetMinutes)}</b></Pill>
-        {manualCount > 0 && (
-          <span className="hd-pill" style={tonePill('warn')}><Hand size={14} /> {manualCount} manuelt</span>
+      <section className={styles.summary} data-on={allOn.length > 0 || undefined}>
+        <span className={styles.summaryIcon} aria-hidden="true"><Lightbulb size={22} /></span>
+        <div className={styles.summaryText}>
+          <h2 className={styles.summaryTitle}>{title}</h2>
+          {sub && <div className={styles.summarySub}>{sub}</div>}
+        </div>
+        {toSwitchOff.length > 0 && (
+          <button type="button" className="hd-btn" onClick={() => setAskOff((a) => !a)} aria-expanded={askOff}>Sluk alt</button>
         )}
-      </div>
+        {askOff && toSwitchOff.length > 0 && (
+          <Confirm
+            action="Sluk alt" onCancel={() => setAskOff(false)}
+            onConfirm={() => { setAskOff(false); toSwitchOff.forEach((d) => onControl(d.id, { onoff: false })); }}
+          >
+            {toSwitchOff.length === 1 ? 'Sluk den tændte lampe?' : `Sluk alle ${toSwitchOff.length} lamper?`}
+          </Confirm>
+        )}
+        <div className={styles.summaryFoot}>
+          <span className={styles.sunTimes}><Sun size={14} /> Sol op {fmtMinutes(sun.sunriseMinutes)} · ned {fmtMinutes(sun.sunsetMinutes)}</span>
+          {manualCount > 0 && <span className="hd-tag hd-tag-warn"><Hand size={12} /> {manualCount} manuelt</span>}
+        </div>
+      </section>
 
       <div className={styles.areaList}>
         {orderedAreas.map(({ area, members, extras, zonePath, plain, repWeekday, repWeekend, repSun }) => {
@@ -246,8 +276,7 @@ export default function LightingTab({ devices, zones, flows, alStatus, alVars, o
           // The room's own switch, for the lights whose tiles can switch them: all off when any is
           // on, else all on. The count under the name says how many are on.
           const roomDevs = [...members.map((m) => deviceById.get(m.id)).filter(Boolean), ...extras];
-          const isOn = (d) => !!(d.capabilities && d.capabilities.onoff === true);
-          const switchable = roomDevs.filter((d) => 'onoff' in (d.capabilities || {}) && !d.alwaysOn && d.available !== false);
+          const switchable = roomDevs.filter(canSwitch);
           const onCount = roomDevs.filter(isOn).length;
           let lit = roomDevs.length ? 'Slukket' : null;
           if (onCount === roomDevs.length && onCount > 0) lit = onCount === 1 ? 'Tændt' : 'Alle tændt';
@@ -456,7 +485,7 @@ function ScheduleStrip({ profiles, sun, nowMin, followsSun }) {
         : tint(p.temperature, p.brightness);
       segments.push({
         start, end, label: pct, color, icon: samples.length > 1 ? <Sun size={12} strokeWidth={2.6} aria-label="Farven følger solen" /> : null,
-        title: `${slotName(p.name)}: ${fmtMinutes(p.start)}–${fmtMinutes(p.end)} · ${pct} · ${samples.length > 1 ? 'farven følger solen' : warmthLabel(p.temperature)}`,
+        title: `${slotName(p.name)} ${fmtMinutes(p.start)}–${fmtMinutes(p.end)} · ${pct} · ${samples.length > 1 ? 'farven følger solen' : warmthLabel(p.temperature)}`,
       });
     });
   });

@@ -48,14 +48,16 @@ export default function AppChrome({
     window.scrollTo(0, 0);
   }
 
+  // What the dot means. It opens the menu, where the same words stand: a phone has no tooltip.
+  const liveNote = live ? 'Ændringer i Homey vises med det samme' : 'Forbinder til Homey, henter imens hvert 20. sekund';
   const liveDot = liveEnabled && signedIn && (
-    <span
-      className={styles.live} data-live={live || undefined}
-      title={live ? 'Live — opdateringer kommer løbende fra Homey' : 'Forbinder til live-strømmen…'}
+    <button
+      type="button" className={styles.live} data-live={live || undefined} onClick={() => setOpen((v) => !v)}
+      title={liveNote} aria-label={`${live ? 'Live' : 'Forbinder'}: ${liveNote}. Åbn menuen`}
     >
       {live ? <span className="hd-live-dot" /> : <LoaderCircle size={13} style={SPIN} />}
       <span className={styles.liveText}>{live ? 'Live' : 'Forbinder…'}</span>
-    </span>
+    </button>
   );
 
   return (
@@ -150,8 +152,13 @@ export default function AppChrome({
               {signedIn && (
                 <button type="button" className={styles.row} onClick={onRefresh} disabled={refreshing}>
                   <span className={styles.rowIcon}><RefreshCw size={19} strokeWidth={2} style={refreshing ? SPIN : undefined} /></span>
-                  <span className={styles.rowLabel}>{refreshing ? 'Opdaterer…' : 'Opdater nu'}</span>
-                  <span className={styles.rowNote}>{live ? 'live' : `om ${countdown} s`}</span>
+                  <span className={styles.rowLabel}>
+                    {refreshing ? 'Opdaterer…' : 'Opdater nu'}
+                    {liveEnabled && <span className={styles.rowSub}>{liveNote}</span>}
+                  </span>
+                  {live
+                    ? <span className={cx(styles.rowNote, styles.rowLive)}><span className="hd-live-dot" /> Live</span>
+                    : <span className={styles.rowNote}>{`om ${countdown} s`}</span>}
                 </button>
               )}
               {signedIn && (

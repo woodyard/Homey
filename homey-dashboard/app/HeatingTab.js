@@ -23,7 +23,7 @@ import {
   slotName,
 } from '../lib/heatingState';
 import {
-  BigTemp, clamp, cx, DayStrip, ErrorBox, fmtDuration, NoMotion, Presence, ProgressBar, roomNameFromPath, SPIN, Toggle,
+  BigTemp, clamp, Confirm, cx, DayStrip, ErrorBox, fmtDuration, NoMotion, Presence, ProgressBar, roomNameFromPath, SPIN, Toggle,
 } from './ui';
 import HeatingDayChart, { useHeatingDay } from './HeatingDay';
 import styles from './HeatingTab.module.css';
@@ -115,7 +115,7 @@ function DayTimeline({ slots, nowMin }) {
     return {
       start: s.start, end: s.end, label: `${s.target}°`,
       color: `color-mix(in srgb, var(--heat) ${Math.round(14 + warmth * 66)}%, var(--surface-3))`,
-      title: `${slotName(s.name)}: ${fmtMinutes(s.start)}–${fmtMinutes(s.end === 1440 ? 0 : s.end)} · ${s.target}°`,
+      title: `${slotName(s.name)} ${fmtMinutes(s.start)}–${fmtMinutes(s.end === 1440 ? 0 : s.end)} · ${s.target}°`,
     };
   });
   return <div className={styles.timeline}><DayStrip segments={segments} nowMin={nowMin} /></div>;
@@ -365,6 +365,7 @@ export default function HeatingTab({ devices, loaded, zones, flows, onControl, o
   const [optTarget, setOptTarget] = useState({}); // room key -> { value, ts } (hold new setpoint until the device or script shows it)
   const plugTargetTimers = useRef({}); // room key -> timer of a plug room's target not sent yet
   const [masterBusy, setMasterBusy] = useState(false);
+  const [askOff, setAskOff] = useState(false); // "Sluk varmen i alle rum?" is showing
   const [showConfig, setShowConfig] = useState(false);
   const [ranges, setRanges] = useState({}); // room key -> [lowest, highest] on its chart
   const scale = dayScale(Object.values(ranges)); // the same for every room
@@ -644,8 +645,13 @@ export default function HeatingTab({ devices, loaded, zones, flows, onControl, o
         <Toggle
           size="lg" on={!!heatingEnabled} label="Varmeanlæg"
           title={heatingEnabled ? 'Sluk al varme' : 'Tænd varmen'}
-          onChange={(v) => !masterBusy && toggleMaster(v)}
+          onChange={(v) => { if (masterBusy) return; if (v) toggleMaster(true); else setAskOff((a) => !a); }}
         />
+        {askOff && !masterOff && (
+          <Confirm action="Sluk varmen" onCancel={() => setAskOff(false)} onConfirm={() => { setAskOff(false); toggleMaster(false); }}>
+            Sluk varmen i alle rum?
+          </Confirm>
+        )}
       </section>
 
       {err && <ErrorBox style={{ margin: 0 }}>{err}</ErrorBox>}

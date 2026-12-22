@@ -95,8 +95,26 @@ export function ProgressBar({ left, tone, label = 'Tid tilbage', className }) {
   );
 }
 
-export function Pill({ children }) {
-  return <span className="hd-pill">{children}</span>;
+// "Are you sure?" inside a card, for what one tap must not do (all heating off, all lights off).
+// It goes away by itself after a while, so a tap by mistake leaves nothing behind.
+export function Confirm({ children, action, onConfirm, onCancel }) {
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  const firstRef = useRef(null);
+  useEffect(() => {
+    firstRef.current?.focus({ preventScroll: true });
+    const t = setTimeout(() => cancelRef.current(), 12000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className={styles.confirm} role="alertdialog" aria-label={action} onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
+      <span className={styles.confirmText}>{children}</span>
+      <div className={styles.confirmBtns}>
+        <button ref={firstRef} type="button" className="hd-btn" onClick={onCancel}>Annullér</button>
+        <button type="button" className="hd-btn hd-btn-primary" onClick={onConfirm}>{action}</button>
+      </div>
+    </div>
+  );
 }
 
 // Small status chip. `tone` picks a hd-tag variant (good, warn, bad, heat, accent, cool, violet).
@@ -174,10 +192,23 @@ export function BigTemp({ value, className }) {
 // A day as one strip: a segment per period with its label above, and a marker for now.
 // segments: [{ start, end, label, icon?, color, title }], minutes from midnight, in order.
 // `icon` (a small element) sits before the label, e.g. a sun on a period that follows the sun.
+// The line underneath says what the present period is (its `title`); a tap on another shows that one.
 export function DayStrip({ segments, nowMin }) {
+  const [picked, setPicked] = useState(null); // minute tapped, null: now
+  useEffect(() => {
+    if (picked == null) return undefined;
+    const t = setTimeout(() => setPicked(null), 8000);
+    return () => clearTimeout(t);
+  }, [picked]);
   if (!segments.length) return null;
+  const at = (min) => segments.find((s) => min >= s.start && min < s.end);
+  const shown = at(picked ?? nowMin);
+  function onPick(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setPicked(clamp(((e.clientX - rect.left) / rect.width) * 1440, 0, 1439));
+  }
   return (
-    <div>
+    <div className={styles.strip} onClick={onPick}>
       <div className={styles.stripLabels} aria-hidden="true">
         {segments.map((s) => (
           <span key={s.start} style={{ flexGrow: s.end - s.start }} className={nowMin >= s.start && nowMin < s.end ? styles.stripLabelNow : undefined}>
@@ -187,13 +218,14 @@ export function DayStrip({ segments, nowMin }) {
       </div>
       <div className={styles.stripBar}>
         {segments.map((s) => (
-          <div key={s.start} className={styles.stripSeg} style={{ flexGrow: s.end - s.start, background: s.color }} title={s.title} />
+          <div key={s.start} className={cx(styles.stripSeg, picked != null && s === shown && styles.stripPicked)} style={{ flexGrow: s.end - s.start, background: s.color }} title={s.title} />
         ))}
         <span className={styles.stripNow} style={{ left: `${clamp((nowMin / 1440) * 100, 0, 100)}%` }} />
       </div>
       <div className={styles.stripAxis} aria-hidden="true">
         {['00', '06', '12', '18', '24'].map((h) => <span key={h}>{h}</span>)}
       </div>
+      {shown && shown.title && <div className={styles.stripNote} aria-live="polite">{picked == null && 'Nu: '}{shown.title}</div>}
     </div>
   );
 }

@@ -88,10 +88,20 @@
   .statGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
-  .hero { padding: 22px 18px 18px; border-radius: 22px; }
-  .heroTemp { font-size: 72px; }
-  .heroEmoji { font-size: 76px; }
-  .statGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .hero { padding: 16px 16px 14px; border-radius: 22px; }
+  .heroTemp { font-size: 62px; margin: 8px 0 6px -3px; }
+  .heroEmoji { font-size: 72px; margin-top: 4px; }
+  .heroSources { margin-top: 8px; gap: 6px 8px; }
+  /* Low, so the hours below are on the first screen: the label and its value share a line */
+  .statGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .statTile { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; padding: 5px 10px; border-radius: 12px; }
+  .statLabel { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .statValue { margin-top: 0; font-size: 14px; gap: 3px; }
+  .statUnit { font-size: 11.5px; }
+}
+@media (max-width: 350px) {
+  .statLabel svg { display: none; }
+  .statTile { padding: 5px 8px; }
 }
 
 /* A failed refresh, above the weather that is still shown */
