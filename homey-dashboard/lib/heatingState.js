@@ -23,6 +23,8 @@
 // entry can lag well behind (20 min seen on a healthy system), so the live contact sensors decide
 // whether the window is open now, and when it closed.
 
+import { dec } from './format';
+
 export const TZ = 'Europe/Copenhagen';
 export const SCRIPT_INTERVAL_MIN = 5;   // the room_heating cron
 export const STALE_AFTER_MIN = 30;      // entries lagging 20 min are normal, see above
@@ -48,7 +50,7 @@ export function fmtMins(mins) {
   return r ? `${h}${NB}t ${String(r).padStart(2, '0')}${NB}min` : `${h}${NB}t`;
 }
 
-const deg = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Math.round(Number(v) * 10) / 10}°`);
+const deg = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${dec(Math.round(Number(v) * 10) / 10)}°`);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 function minsBetween(from, to) {
@@ -71,10 +73,10 @@ export function slotName(name) {
   return SLOT_NAMES[name] || name;
 }
 
-// "20:00 → 19°C (Evening)" → "20:00 → 19° (Aften)"; anything else passes through.
+// "20:00 → 19°C (Evening)" → "20:00 → 19° (Aften)", "19.5" → "19,5"; anything else passes through.
 function shortNextChange(s) {
   if (!s || typeof s !== 'string') return null;
-  return s.replace(/°C/g, '°').replace(/\(([^)]+)\)/g, (m, name) => `(${slotName(name)})`).trim() || null;
+  return s.replace(/°C/g, '°').replace(/(\d)\.(\d+)(?=°)/g, '$1,$2').replace(/\(([^)]+)\)/g, (m, name) => `(${slotName(name)})`).trim() || null;
 }
 
 export const SETTLE_ACTIONS = new Set(['window_closed_waiting', 'window_settle_retry']);
@@ -511,7 +513,7 @@ export function explainHeating({
         return out({
           state: 'heating_stage_wait', tone: 'heat', icon: 'flame',
           headline: `Varmer til ${deg(effTarget)} — ${on} af ${total} radiatorer`,
-          detail: `Den anden tænder om ${leftTxt} (≈${NB}${hhmm(escAt)})${lowEdge != null ? `, hvis rummet stadig er under ${lowEdge}°` : ''}`,
+          detail: `Den anden tænder om ${leftTxt} (≈${NB}${hhmm(escAt)})${lowEdge != null ? `, hvis rummet stadig er under ${dec(lowEdge)}°` : ''}`,
           progress: from != null && from < escAt ? { from, to: escAt } : null,
         });
       }
@@ -519,7 +521,7 @@ export function explainHeating({
         return out({
           state: 'heating_stage_wait', tone: 'heat', icon: 'flame',
           headline: `Varmer til ${deg(effTarget)} — ${on} af ${total} radiatorer`,
-          detail: `Den anden tænder ved næste tjek · rummet ${deg(t)} er under ${lowEdge}°`,
+          detail: `Den anden tænder ved næste tjek · rummet ${deg(t)} er under ${dec(lowEdge)}°`,
         });
       }
       if (rad.boosted && on === total) {

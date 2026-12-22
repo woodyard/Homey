@@ -17,6 +17,7 @@ import {
   Activity, Bot, CalendarDays, ChevronDown, CircleCheck, Clock, Droplets, Gamepad2, House, Info, LoaderCircle, Moon, Pause, Play,
   RotateCw, Sparkles, Timer, TriangleAlert, Undo2, WashingMachine, Zap,
 } from 'lucide-react';
+import { dec } from '../lib/format';
 import { bedtimeMinutes, extensionEnd, normallyOn, ps5Plan, PS5 } from '../lib/ps5';
 import { clamp, cx, Empty, ProgressBar, roomNameFromPath, SPIN } from './ui';
 import styles from './OtherTab.module.css';
@@ -156,7 +157,7 @@ function WasherCard({ device, open, onToggle }) {
           <div className={styles.briefLine}>
             <Timer size={14} /> <b>{fmtMin(w.remaining)}</b> tilbage{doneAt && <span className="hd-faint">· færdig ca. {doneAt}</span>}
           </div>
-          {w.progress != null && <ProgressBar left={(1 - w.progress) * 100} label="Tid tilbage af vasken" />}
+          {w.progress != null && <ProgressBar left={w.progress * 100} label="Så langt er vasken" />}
         </div>
       )}
 
@@ -195,10 +196,10 @@ function WasherCard({ device, open, onToggle }) {
         <dl className={styles.facts}>
           {w.elapsed != null && w.elapsed > 0 && <Fact icon={Timer} label="Tid gået" value={fmtMin(w.elapsed)} />}
           {spin != null && spin > 0 && <Fact icon={RotateCw} label="Centrifugering" value={`${spin} o/min`} />}
-          {energy != null && energy > 0 && <Fact icon={Zap} label="Energi" value={`${energy} kWh`} />}
-          {water != null && water > 0 && <Fact icon={Droplets} label="Vand" value={`${water} l`} />}
-          {c.display_energy_prediction != null && <Fact icon={Zap} label="Forventet energi" value={String(c.display_energy_prediction)} />}
-          {c.display_water_prediction != null && <Fact icon={Droplets} label="Forventet vand" value={String(c.display_water_prediction)} />}
+          {energy != null && energy > 0 && <Fact icon={Zap} label="Energi" value={`${dec(energy)} kWh`} />}
+          {water != null && water > 0 && <Fact icon={Droplets} label="Vand" value={`${dec(water)} l`} />}
+          {c.display_energy_prediction != null && <Fact icon={Zap} label="Forventet energi" value={dec(c.display_energy_prediction)} />}
+          {c.display_water_prediction != null && <Fact icon={Droplets} label="Forventet vand" value={dec(c.display_water_prediction)} />}
         </dl>
       )}
       </Fold>

@@ -7,6 +7,8 @@ const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-int
 export const metadata = {
   title: 'Skovgaard Dashboard',
   description: 'Varme, lys og vejr for hjemmet, via Homey.',
+  // The name under the icon on a phone's home screen (the icon: apple-icon.png, icon1.png).
+  other: { 'apple-mobile-web-app-title': 'Skovgaard' },
 };
 
 export const viewport = {

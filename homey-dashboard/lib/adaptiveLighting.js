@@ -6,6 +6,8 @@
 // Time syntax:  "HH:MM" | "sunrise"|"sunset" [+/-offsetMinutes] [>minTime] [<maxTime]
 // Temperature scale: 0.0 = cool/blue-white, 1.0 = warm/orange. Brightness: 0..1.
 
+import { dec } from './format';
+
 // ---- geo (København) for the sunrise/sunset fallback used by the script ----
 const LAT = 55.6761;
 const LON = 12.5683;
@@ -329,7 +331,7 @@ export function isIdle(st) {
 }
 
 // One-line description of what AL did, for tooltips:
-// "Daytime · 32% (80% × 0.4 daylight, 250 lx) · colour 0.59 (sun 21.4°) · set 12:05"
+// "Daytime · 32% (80% × 0,4 daylight, 250 lx) · colour 0,59 (sun 21,4°) · set 12:05"
 export function describeLightStatus(st) {
   if (!st) return '';
   const pct = (v) => `${Math.round(v * 100)}%`;
@@ -337,12 +339,12 @@ export function describeLightStatus(st) {
   if (typeof st.bri === 'number') {
     let b = pct(st.bri);
     if (typeof st.factor === 'number' && typeof st.schedBri === 'number') {
-      b += ` (${pct(st.schedBri)} × ${st.factor} daylight${typeof st.lux === 'number' ? `, ${st.lux} lx` : ''})`;
+      b += ` (${pct(st.schedBri)} × ${dec(st.factor)} daylight${typeof st.lux === 'number' ? `, ${st.lux} lx` : ''})`;
     }
     parts.push(b);
   }
   if (typeof st.temp === 'number') {
-    parts.push(`colour ${st.temp}${typeof st.sunEl === 'number' ? ` (sun ${st.sunEl}°)` : ''}`);
+    parts.push(`colour ${dec(st.temp)}${typeof st.sunEl === 'number' ? ` (sun ${dec(st.sunEl)}°)` : ''}`);
   }
   if (st.mode === 'forced') parts.push('forced profile');
   if (isIdle(st)) parts.push('idle: dimmed while the room is empty');

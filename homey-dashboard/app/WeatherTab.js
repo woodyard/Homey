@@ -1,14 +1,15 @@
 'use client';
 
 // Weather: current conditions from two sources (Open-Meteo and MET Norway / YR), the next
-// 24 hours and a 7-day forecast. Finds the device's location each time the tab is opened;
-// a searched city shows until the tab is left.
+// 24 hours and a 7-day forecast. Shows the last known position, and finds the present one by itself
+// only where the phone lets it without asking; a searched city shows until the tab is left.
 
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp, Check, Droplets, LoaderCircle, LocateFixed, MapPin, Search, Sunrise, TriangleAlert,
   Umbrella, Wind, X,
 } from 'lucide-react';
+import { dec, dec1 } from '../lib/format';
 import { cx, clamp, SPIN } from './ui';
 import styles from './WeatherTab.module.css';
 
@@ -25,8 +26,9 @@ const WMO = {
   95: ['⛈️', 'Torden'], 96: ['⛈️', 'Torden med hagl'], 99: ['⛈️', 'Torden med hagl'],
 };
 const wmo = (code) => WMO[code] || ['❓', '—'];
-// Clear / mainly clear at night shows a moon, partly cloudy a plain cloud (no sun after dark).
-const wmoGlyph = (code, isDay) => (isDay === 0 && (code === 0 || code === 1) ? '🌙' : isDay === 0 && code === 2 ? '☁️' : wmo(code)[0]);
+// No sun after dark: a clear sky shows a moon, partly cloudy a plain cloud, light rain a rain cloud.
+const NIGHT_GLYPH = { '☀️': '🌙', '🌤️': '🌙', '⛅': '☁️', '🌦️': '🌧️' };
+const wmoGlyph = (code, isDay) => (isDay === 0 && NIGHT_GLYPH[wmo(code)[0]]) || wmo(code)[0];
 const timeOnly = (iso) => { const m = String(iso).match(/T(\d{2}:\d{2})/); return m ? m[1] : iso; };
 const hourLabel = (iso) => { const m = String(iso).match(/T(\d{2})/); return m ? m[1] : iso; };
 function dayLabel(iso) {
@@ -94,6 +96,16 @@ function tempTint(t) {
     }
   }
   return rgb(TEMP_STOPS[TEMP_STOPS.length - 1][1]);
+}
+
+// Whether the position can be read without the phone asking first. Some phones forget a "Tillad" when
+// the page is closed, so a page that reads the position every time it opens would ask every time.
+async function mayLocate() {
+  try {
+    return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted';
+  } catch {
+    return false; // not known: the button is there
+  }
 }
 
 const HOUR_W = 60; // width of one hour column in the 24 h strip
@@ -172,6 +184,7 @@ export default function WeatherTab() {
   const [locating, setLocating] = useState(false);
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
+  const [locError, setLocError] = useState(null); // why the button did not find the position
   const coordsRef = useRef(null);
   const loadSeq = useRef(0);      // only the newest /api/weather answer is shown
   const detectSeq = useRef(0);    // a city picked meanwhile, or leaving the tab, voids a pending fix
@@ -207,9 +220,15 @@ export default function WeatherTab() {
     try { localStorage.setItem('weather_loc', JSON.stringify(c)); } catch { /* ignore */ }
   }
 
-  function detect() {
+  // byUser: the button was pressed, so the phone may ask, and a failure is told.
+  function detect(byUser) {
     const seq = ++detectSeq.current;
-    if (typeof navigator === 'undefined' || !navigator.geolocation) { load(coordsRef.current); return; }
+    setLocError(null);
+    if (!navigator.geolocation) {
+      if (byUser) setLocError('Browseren kan ikke finde placeringen her. Søg efter byen i stedet.');
+      load(coordsRef.current);
+      return;
+    }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -219,9 +238,14 @@ export default function WeatherTab() {
         saveFix({ lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) });
         load(coordsRef.current);
       },
-      () => { // denied/unavailable → keep the last fix (or the default) but fetch fresh data for it
+      (err) => { // denied/unavailable → keep the last fix (or the default) but fetch fresh data for it
         if (seq !== detectSeq.current) return;
         setLocating(false);
+        if (byUser) {
+          setLocError(err.code === 1
+            ? 'Siden har ikke lov til at se telefonens placering. Søg efter byen, eller giv lov i browserens indstillinger.'
+            : 'Telefonen kunne ikke finde placeringen. Prøv igen, eller søg efter byen.');
+        }
         load(coordsRef.current);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }, // fresh, most accurate reading
@@ -239,25 +263,32 @@ export default function WeatherTab() {
   }
 
   function pickLoc(r) {
-    setResults([]); setQ('');
+    setResults([]); setQ(''); setLocError(null);
     detectSeq.current++; setLocating(false); // a fix still on its way must not replace the city
     manualRef.current = true;
     coordsRef.current = { lat: +Number(r.lat).toFixed(4), lon: +Number(r.lon).toFixed(4) };
     load(coordsRef.current);
   }
 
-  // Every time the tab is opened (it remounts): show the last fix at once, then find where
-  // the phone is now and fetch fresh weather for it. A searched city lasts until the tab is left.
+  // Every time the tab is opened (it remounts): show the last fix at once, then, if the phone does
+  // not have to ask, find where it is now. A searched city lasts until the tab is left.
   useEffect(() => {
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem('weather_loc') || 'null'); } catch { /* ignore */ }
     if (cached && cached.lat != null) { coordsRef.current = cached; load(cached); }
-    detect();
+    const mounted = ++detectSeq.current;
+    mayLocate().then((ok) => {
+      if (mounted !== detectSeq.current) return;
+      if (ok) detect(); else if (!coordsRef.current) load(null);
+    });
 
     // Back in the app with Vejr open (phone woke, app switched back): refresh the same way.
-    const onVisible = () => {
+    const onVisible = async () => {
       if (document.visibilityState !== 'visible' || Date.now() - loadedAt.current < 60000) return;
-      if (manualRef.current) load(coordsRef.current); else detect();
+      const seq = ++detectSeq.current;
+      const ok = !manualRef.current && await mayLocate();
+      if (seq !== detectSeq.current) return;
+      if (ok) detect(); else load(coordsRef.current);
     };
     document.addEventListener('visibilitychange', onVisible);
     const iv = setInterval(() => load(coordsRef.current), 600000);
@@ -335,7 +366,7 @@ export default function WeatherTab() {
         </>
       ),
     },
-    { Icon: Umbrella, label: 'Nedbør', value: <>{cur.precipitation}<span className={styles.statUnit}>mm</span></> },
+    { Icon: Umbrella, label: 'Nedbør', value: <>{dec(cur.precipitation)}<span className={styles.statUnit}>mm</span></> },
     { Icon: Sunrise, label: 'Sol', title: 'Solopgang og solnedgang', value: `${timeOnly(daily.sunrise[0])}–${timeOnly(daily.sunset[0])}` },
   ];
 
@@ -347,7 +378,7 @@ export default function WeatherTab() {
     <div>
       <div className={styles.locBar}>
         <button
-          type="button" className="hd-icon-btn" onClick={detect} disabled={locating}
+          type="button" className="hd-icon-btn" onClick={() => detect(true)} disabled={locating}
           aria-label="Brug min placering" title="Brug min placering"
         >
           {locating ? <LoaderCircle size={17} style={SPIN} /> : <LocateFixed size={17} />}
@@ -378,6 +409,7 @@ export default function WeatherTab() {
         </div>
       </div>
 
+      {locError && <div className={styles.locError} role="status">{locError}</div>}
       {failedBox}
 
       <section className={cx(styles.hero, heroKind === 'snow' && styles.heroSnow)} style={{ background: HERO_BG[heroKind] }}>
@@ -398,7 +430,7 @@ export default function WeatherTab() {
             <span className={styles.glassChip}>
               {diffT <= 1
                 ? <><Check size={12} strokeWidth={3} /> Kilderne er enige</>
-                : <><TriangleAlert size={12} /> Afviger {diffT.toFixed(1)}°</>}
+                : <><TriangleAlert size={12} /> Afviger {dec1(diffT)}°</>}
             </span>
             <span className={styles.heroSourcesText}>
               Open-Meteo {Math.round(omT)}° {heroIcon} · YR {Math.round(yrT)}° {yrIcon(yr.current.symbol)}

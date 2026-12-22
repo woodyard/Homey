@@ -159,6 +159,13 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.20.0** (2026-12-22) — Polish. Numbers have a decimal comma everywhere. The weakest grey text and the
+  charts' axes are darker (4.5:1), and the chosen button in the dark theme stands out. Varme's chart
+  shows "no heat" in grey, so blue only means an open window. No sun on rain at night in Vejr. The
+  washer's bar fills like its ring. Between 900 and 1139px the top bar also shows Temperaturer and
+  Aktivitet when you are there. An icon and a short name for a phone's home screen.
+  Vejr no longer asks for the phone's location every time it opens: it follows the phone by itself
+  where that is allowed for good, otherwise it shows the last position and the location button asks.
 - **2.19.0** (2026-12-22) — Better on a phone. Lys starts with how many lights are on in the house and
   "Sluk alt"; that and Varme's master switch ask before they switch everything off. Temperaturer's chart
   is read with a finger: the moment stays, and the sensor cards show what each one measured then ("Vis nu"

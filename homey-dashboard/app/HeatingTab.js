@@ -12,6 +12,7 @@ import {
   Hourglass, LoaderCircle, Maximize2, Moon, Pause, Power, RotateCcw, Settings2, Snowflake, Thermometer, TriangleAlert, X,
 } from 'lucide-react';
 import { copenhagenMinutesNow, fmtMinutes } from '../lib/adaptiveLighting';
+import { dec, dec1 } from '../lib/format';
 import { emptySince } from '../lib/emptyRoom';
 import {
   HEATING_ROOMS, HEATING_ACTIONS, TARGET_MIN, TARGET_MAX, heatingDaySlots, heatingDayType, heatingSlot, heatFlowFor,
@@ -63,8 +64,8 @@ function HeatingInactivity({ motionActive, since, timeoutMin, offset }) {
       title={`Ingen bevægelse siden ${new Date(since).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`}
     >
       {offset > 0 && (reached
-        ? <span style={{ color: 'var(--warn-ink)' }}>· −{offset}° i brug</span>
-        : <span className="hd-faint">· −{offset}° om <span className="hd-num">{fmtDuration(timeoutSecs - secs)}</span></span>)}
+        ? <span style={{ color: 'var(--warn-ink)' }}>· −{dec(offset)}° i brug</span>
+        : <span className="hd-faint">· −{dec(offset)}° om <span className="hd-num">{fmtDuration(timeoutSecs - secs)}</span></span>)}
     </NoMotion>
   );
 }
@@ -113,9 +114,9 @@ function DayTimeline({ slots, nowMin }) {
   const segments = slots.map((s) => {
     const warmth = span > 0 ? (s.target - lo) / span : 0.5;
     return {
-      start: s.start, end: s.end, label: `${s.target}°`,
+      start: s.start, end: s.end, label: `${dec(s.target)}°`,
       color: `color-mix(in srgb, var(--heat) ${Math.round(14 + warmth * 66)}%, var(--surface-3))`,
-      title: `${slotName(s.name)} ${fmtMinutes(s.start)}–${fmtMinutes(s.end === 1440 ? 0 : s.end)} · ${s.target}°`,
+      title: `${slotName(s.name)} ${fmtMinutes(s.start)}–${fmtMinutes(s.end === 1440 ? 0 : s.end)} · ${dec(s.target)}°`,
     };
   });
   return <div className={styles.timeline}><DayStrip segments={segments} nowMin={nowMin} /></div>;
@@ -185,7 +186,7 @@ function RoomDay({ room, d, slots, now, nowMin, visible, scale, onRange }) {
       {full && (
         <FullScreen
           label={`${room.label} i dag`} onClose={closeFull}
-          title={<><b>{room.label}</b>{d.temp != null && <span>{d.temp.toFixed(1)}°</span>}{d.setTarget != null && <span>Mål {d.setTarget}°</span>}</>}
+          title={<><b>{room.label}</b>{d.temp != null && <span>{dec1(d.temp)}°</span>}{d.setTarget != null && <span>Mål {dec(d.setTarget)}°</span>}</>}
         >
           <HeatingDayChart {...chart} fill />
         </FullScreen>
@@ -257,7 +258,7 @@ function RoomCard({ room, d, loaded, why, now, nowMin, slots, open, visible, onT
             </button>
             <div className={styles.target}>
               <span className={styles.targetLabel}>Mål</span>
-              <span className={styles.targetVal}>{d.setTarget}°</span>
+              <span className={styles.targetVal}>{dec(d.setTarget)}°</span>
             </div>
             <button
               type="button" className="hd-step" onClick={() => onAdjust(0.5)}
@@ -311,9 +312,9 @@ function RoomCard({ room, d, loaded, why, now, nowMin, slots, open, visible, onT
               <div className={styles.schedHead}>
                 <CalendarClock size={14} />
                 <span>
-                  <b>{slotName(d.scheduled.name)}</b> · {d.scheduled.target}° til {fmtMinutes(d.scheduled.end === 1440 ? 0 : d.scheduled.end)}
+                  <b>{slotName(d.scheduled.name)}</b> · {dec(d.scheduled.target)}° til {fmtMinutes(d.scheduled.end === 1440 ? 0 : d.scheduled.end)}
                   {d.setTarget != null && d.setTarget < d.scheduled.target - 0.05 && (
-                    <span style={{ color: 'var(--warn-ink)' }}> · sat til {d.setTarget}° nu</span>
+                    <span style={{ color: 'var(--warn-ink)' }}> · sat til {dec(d.setTarget)}° nu</span>
                   )}
                 </span>
               </div>
@@ -626,10 +627,10 @@ export default function HeatingTab({ devices, loaded, zones, flows, onControl, o
   let sub = 'Henter status…';
   if (masterOff) {
     title = 'Varmen er slukket';
-    sub = outside != null ? `${outside.toFixed(1)}° ude` : '';
+    sub = outside != null ? `${dec1(outside)}° ude` : '';
   } else if (loaded && heatingEnabled != null) {
     title = heatingCount > 0 ? `${heatingCount} af ${found.length} rum varmer` : 'Ingen rum varmer';
-    sub = outside != null ? `${outside.toFixed(1)}° ude` : 'Rummene følger tidsplanen';
+    sub = outside != null ? `${dec1(outside)}° ude` : 'Rummene følger tidsplanen';
   }
 
   return (

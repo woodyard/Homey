@@ -152,7 +152,8 @@
     font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
     transition: background 0.15s, color 0.15s;
   }
-  .tabMore { display: none; }
+  /* Not all of them fit: the page you are on is there all the same, in the clock's place. */
+  .tabMore:not(.tabActive) { display: none; }
   .tab:hover { color: var(--text); background: var(--neutral-soft); }
   .tabActive, .tabActive:hover { background: var(--ink); color: var(--ink-contrast); }
 
@@ -171,9 +172,13 @@
   .row, .rowLabel { font-size: 14.5px; }
 }
 
+@media (min-width: 900px) and (max-width: 1139px) {
+  .topRow:has(.tabMore.tabActive) .clock { display: none; }
+}
+
 /* Room for every tab: then the menu has none. */
 @media (min-width: 1140px) {
-  .tabMore { display: inline-flex; }
+  .tabMore:not(.tabActive) { display: inline-flex; }
   .groupMore { display: none; }
 }
 

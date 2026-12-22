@@ -26,7 +26,7 @@
   --text: #1f1b16;
   --text-2: #403a32;
   --muted: #6d655b;
-  --faint: #7f776c;
+  --faint: #726a5f;             /* the weakest text: still 4.5:1 on every surface it is on */
 
   /* ink: selected tabs, primary buttons */
   --ink: #1f1b16;
@@ -72,7 +72,7 @@
   --meter-2: #12a594;
   --price: #e0a100;              /* Strøm: price of a kWh, and a dear one */
   --price-high: #e34948;
-  --demand-0: rgba(11, 132, 198, 0.1); /* Varme: heat asked for, from none to full power */
+  --demand-0: rgba(109, 101, 91, 0.13); /* Varme: heat asked for, from none (grey: blue is an open window) to full power */
   --demand-1: #ffe08a;
   --demand-2: #ffc04d;
   --demand-3: #fb9432;
@@ -81,6 +81,7 @@
   --temp-line: var(--text); /* Varme: the temperature in the day's chart; it glows in the dark theme */
   --temp-glow: 0;
   --toggle-off: #d3ccc1;
+  --seg-on: #ffffff;             /* the chosen one in a segmented control */
   --knob: #ffffff;
 
   /* shape */
@@ -111,7 +112,7 @@
     --text: #f5f1ea;
     --text-2: #d4cdc3;
     --muted: #a39b90;
-    --faint: #8e867b;
+    --faint: #968e83;
     --ink: #f5f1ea;
     --ink-contrast: #1b1916;
     --accent: #8aa9ff;
@@ -148,7 +149,7 @@
     --meter-2: #14a08f;
     --price: #c98500;
     --price-high: #e66767;
-    --demand-0: rgba(76, 194, 245, 0.12);
+    --demand-0: rgba(163, 155, 144, 0.16);
     --demand-1: #5c4318;
     --demand-2: #8f5a14;
     --demand-3: #bd6416;
@@ -157,6 +158,7 @@
     --temp-line: #fff200;
     --temp-glow: 1;
     --toggle-off: #45403a;
+    --seg-on: #57504a;
     --knob: #faf7f2;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -18px rgba(0, 0, 0, 0.7);
@@ -179,7 +181,7 @@
   --text: #f5f1ea;
   --text-2: #d4cdc3;
   --muted: #a39b90;
-  --faint: #8e867b;
+  --faint: #968e83;
   --ink: #f5f1ea;
   --ink-contrast: #1b1916;
   --accent: #8aa9ff;
@@ -216,7 +218,7 @@
   --meter-2: #14a08f;
   --price: #c98500;
   --price-high: #e66767;
-  --demand-0: rgba(76, 194, 245, 0.12);
+  --demand-0: rgba(163, 155, 144, 0.16);
   --demand-1: #5c4318;
   --demand-2: #8f5a14;
   --demand-3: #bd6416;
@@ -225,6 +227,7 @@
   --temp-line: #fff200;
   --temp-glow: 1;
   --toggle-off: #45403a;
+  --seg-on: #57504a;
   --knob: #faf7f2;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -18px rgba(0, 0, 0, 0.7);
@@ -433,7 +436,7 @@ input[type='range'] { accent-color: var(--accent); }
 }
 .hd-seg > button:hover { color: var(--text); }
 .hd-seg > button[aria-pressed='true'] {
-  background: var(--surface-solid); color: var(--text); box-shadow: var(--shadow-sm);
+  background: var(--seg-on); color: var(--text); box-shadow: var(--shadow-sm);
 }
 
 /* ---------- form fields ---------- */

@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 // chart are the legend and the picker in one: tap a card to show or hide its line.
 
 import { LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
+import { dec1 } from '../lib/format';
 import styles from './TemperatureTab.module.css';
 
 const PERIODS = [
@@ -42,7 +43,7 @@ const fmtMoment = (ms) => {
 };
 
 function fmtTemp(value) {
-  return typeof value === 'number' ? `${value.toFixed(1)}°` : '—';
+  return typeof value === 'number' ? `${dec1(value)}°` : '—';
 }
 
 function closestEntry(entries, targetMs) {
@@ -209,7 +210,7 @@ function TemperatureChart({ sensors, series, period, loading, at, onAt }) {
               />
               <text
                 x={margin.left - 10} y={chart.y(tick) + 4} textAnchor="end"
-                className={styles.axisText} style={{ fill: 'var(--chart-axis)' }}
+                className={styles.axisText} style={{ fill: 'var(--faint)' }}
               >
                 {tick}°
               </text>
@@ -218,7 +219,7 @@ function TemperatureChart({ sensors, series, period, loading, at, onAt }) {
           {chart.xTicks.map((tick, i) => (
             <text
               key={tick} x={chart.x(tick)} y={H - 10} textAnchor={i === chart.xTicks.length - 1 ? 'end' : 'middle'}
-              className={styles.axisText} style={{ fill: 'var(--chart-axis)' }}
+              className={styles.axisText} style={{ fill: 'var(--faint)' }}
             >
               {xLabel(tick)}
             </text>

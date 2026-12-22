@@ -8,6 +8,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fmtMinutes } from '../lib/adaptiveLighting';
+import { dec, dec1 } from '../lib/format';
 import { isoDate } from '../lib/heating';
 import { DEMAND_LEVELS, demandLevel, heatingDay, stepAt, tempAt } from '../lib/heatingHistory';
 import { clamp, cx } from './ui';
@@ -16,7 +17,7 @@ import styles from './HeatingDay.module.css';
 const REFRESH_MS = 5 * 60000; // Homey logs a value per 5 minutes
 const STEP = 5;
 const demandColor = (level) => `var(--demand-${level})`;
-const deg = (v) => `${Math.round(v * 10) / 10}°`;
+const deg = (v) => `${dec(Math.round(v * 10) / 10)}°`;
 
 /**
  * The room's day from /api/homey/heating/history, read while the card is open (`visible`).
@@ -162,7 +163,7 @@ export default function HeatingDayChart({ label, day, slots, nowMin, live, hold,
   function readAt(min) {
     const out = [];
     const t = tempAt(temp, min);
-    if (t != null) out.push({ key: 'temp', mark: <i className={styles.keyTemp} />, name: 'Temperatur ', value: `${t.toFixed(1)}°` });
+    if (t != null) out.push({ key: 'temp', mark: <i className={styles.keyTemp} />, name: 'Temperatur ', value: `${dec1(t)}°` });
     const run = [...pastTarget, ...nextTarget].find((r) => min >= r.start && min < r.end);
     if (run) out.push({ key: 'target', mark: <i className={styles.keyTarget} />, label: min < nowMin && !logged ? 'Plan ' : 'Mål ', value: deg(run.value) });
     if (min <= nowMin && day && day.demand && day.demand.length) {

@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Activity, Moon, TriangleAlert } from 'lucide-react';
+import { dec1 } from '../lib/format';
 import styles from './ui.module.css';
 
 export const cx = (...a) => a.filter(Boolean).join(' ');
@@ -82,7 +83,7 @@ export function NoMotion({ secs, className, title, children }) {
 }
 
 // Thin bar for the time left of a countdown (Boost, Pause, a window, an empty room): full at the
-// start, it shrinks to the left as the time runs out. Colour from `tone` or the surrounding --tone.
+// start, it shrinks to the left as the time runs out. The wash fills it instead, like its ring. Colour from `tone` or the surrounding --tone.
 export function ProgressBar({ left, tone, label = 'Tid tilbage', className }) {
   const pct = clamp(left, 0, 100);
   return (
@@ -178,13 +179,13 @@ export function SliderRow({ icon: Icon, value, onCommit, track, fmt, label }) {
   );
 }
 
-// "21.3°" with the decimal set smaller, as on a thermostat.
+// "21,3°" with the decimal set smaller, as on a thermostat.
 export function BigTemp({ value, className }) {
   if (value == null || !Number.isFinite(Number(value))) return <span className={cx(styles.bigTemp, className)}>—</span>;
-  const [int, dec] = Number(value).toFixed(1).split('.');
+  const [int, tenths] = dec1(value).split(',');
   return (
     <span className={cx(styles.bigTemp, className)}>
-      {int}<span className={styles.bigTempDec}>.{dec}°</span>
+      {int}<span className={styles.bigTempDec}>,{tenths}°</span>
     </span>
   );
 }

@@ -92,7 +92,7 @@
 
 .chart { margin-top: 8px; min-height: 150px; border-radius: 10px; }
 .chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
-.axis { font-size: 11px; fill: var(--chart-axis); font-variant-numeric: tabular-nums; }
+.axis { font-size: 11px; fill: var(--faint); font-variant-numeric: tabular-nums; }
 .grid { stroke: var(--chart-grid); }
 .base, .cross { stroke: var(--border-strong); }
 .area { fill: var(--chart-grid); }
