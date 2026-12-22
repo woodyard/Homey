@@ -239,6 +239,7 @@ export default function Page() {
       if (prev) {
         Object.entries(d.capabilities).forEach(([cap, val]) => {
           if (!LOUD_CAPS.has(cap)) return;
+          if (d.class === 'car' && cap === 'alarm_generic') return; // means "not locked", not an alarm
           if (prev[cap] !== undefined && prev[cap] !== val) {
             added.push({
               ts: now, room: roomNameFromPath(d.zonePath), name: d.name, cap,

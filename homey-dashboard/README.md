@@ -159,6 +159,10 @@ again a minute later. Good to know:
 
 ## Version history
 
+- **2.22.0** (2026-12-22) — The car is on Andet, from the Homey app "BMW / Mini Connected": battery, range,
+  charging, doors, windows, lock and mileage. Read-only. That app's "alarm" means the car has not
+  reported itself locked, which BMW only sends now and then: the card shows the lock as unknown then,
+  and Aktivitet leaves it out.
 - **2.21.0** (2026-12-22) — Strøm opens on Dag, and at once: the server answers with the readings and
   prices it has and fetches newer ones meanwhile, where the tab used to wait for both. The view is no
   longer remembered. While there is nothing to show, the placeholder says what is being fetched.
